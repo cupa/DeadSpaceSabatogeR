@@ -1,0 +1,7 @@
+{
+    "name": "DeadSpace.Core",
+    "rootNamespace": "DeadSpace.Core",
+    "references": [],
+    "autoReferenced": false,
+    "allowUnsafeCode": false
+}

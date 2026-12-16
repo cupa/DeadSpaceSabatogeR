@@ -1,0 +1,6 @@
+{
+    "name": "DeadSpace.UI",
+    "rootNamespace": "DeadSpace.UI",
+    "references": ["DeadSpace.Core", "DeadSpace.DataSource", "DeadSpace.Input", "DeadSpace.Formats", "DeadSpace.Import"],
+    "autoReferenced": false
+}

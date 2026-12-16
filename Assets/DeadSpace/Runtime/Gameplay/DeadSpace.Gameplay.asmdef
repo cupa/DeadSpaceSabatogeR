@@ -1,0 +1,6 @@
+{
+    "name": "DeadSpace.Gameplay",
+    "rootNamespace": "DeadSpace.Gameplay",
+    "references": ["DeadSpace.Core", "DeadSpace.DataSource", "DeadSpace.Formats", "DeadSpace.Import", "DeadSpace.Animation", "DeadSpace.Input", "DeadSpace.World", "DeadSpace.Audio"],
+    "autoReferenced": false
+}

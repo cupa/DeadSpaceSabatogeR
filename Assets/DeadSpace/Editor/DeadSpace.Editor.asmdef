@@ -1,0 +1,7 @@
+{
+    "name": "DeadSpace.Editor",
+    "rootNamespace": "DeadSpace.Editor",
+    "references": ["DeadSpace.Core", "DeadSpace.DataSource", "DeadSpace.Formats", "DeadSpace.Import", "DeadSpace.World", "DeadSpace.App", "DeadSpace.UI", "DeadSpace.Input", "Unity.InputSystem", "Unity.RenderPipelines.Universal.Runtime", "UnityEngine.UI"],
+    "includePlatforms": ["Editor"],
+    "autoReferenced": false
+}

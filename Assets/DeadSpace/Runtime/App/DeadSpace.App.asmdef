@@ -1,0 +1,6 @@
+{
+    "name": "DeadSpace.App",
+    "rootNamespace": "DeadSpace.App",
+    "references": ["DeadSpace.Core", "DeadSpace.DataSource", "DeadSpace.Formats", "DeadSpace.Import", "DeadSpace.World", "DeadSpace.Input", "DeadSpace.UI", "DeadSpace.Animation", "DeadSpace.Gameplay", "DeadSpace.Audio", "Unity.InputSystem", "Unity.RenderPipelines.Universal.Runtime", "Unity.RenderPipelines.Core.Runtime"],
+    "autoReferenced": false
+}

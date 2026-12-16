@@ -1,0 +1,6 @@
+{
+    "name": "DeadSpace.Animation",
+    "rootNamespace": "DeadSpace.Animation",
+    "references": ["DeadSpace.Formats", "DeadSpace.Import"],
+    "autoReferenced": false
+}

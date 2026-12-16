@@ -1,0 +1,10 @@
+{
+    "name": "DeadSpace.Tests.EditMode",
+    "rootNamespace": "DeadSpace.Tests",
+    "references": ["DeadSpace.Core", "DeadSpace.App", "DeadSpace.DataSource", "DeadSpace.Formats", "DeadSpace.Import", "DeadSpace.Animation", "DeadSpace.World", "DeadSpace.Gameplay", "DeadSpace.Audio", "DeadSpace.Input", "DeadSpace.UI", "Unity.InputSystem", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+    "includePlatforms": ["Editor"],
+    "overrideReferences": true,
+    "precompiledReferences": ["nunit.framework.dll"],
+    "defineConstraints": ["UNITY_INCLUDE_TESTS"],
+    "autoReferenced": false
+}

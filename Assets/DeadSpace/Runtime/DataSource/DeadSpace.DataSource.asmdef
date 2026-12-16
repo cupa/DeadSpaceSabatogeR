@@ -1,0 +1,6 @@
+{
+    "name": "DeadSpace.DataSource",
+    "rootNamespace": "DeadSpace.DataSource",
+    "references": ["DeadSpace.Core"],
+    "autoReferenced": false
+}

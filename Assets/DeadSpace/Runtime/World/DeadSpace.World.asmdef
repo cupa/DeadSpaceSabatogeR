@@ -1,0 +1,6 @@
+{
+    "name": "DeadSpace.World",
+    "rootNamespace": "DeadSpace.World",
+    "references": ["DeadSpace.Core", "DeadSpace.DataSource", "DeadSpace.Formats", "DeadSpace.Import"],
+    "autoReferenced": false
+}

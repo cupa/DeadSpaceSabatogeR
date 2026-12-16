@@ -1,0 +1,10 @@
+* text=auto
+*.cs text diff=csharp
+*.unity text eol=lf
+*.prefab text eol=lf
+*.asset text eol=lf
+*.meta text eol=lf
+*.png binary
+*.jpg binary
+*.sh text eol=lf
+*.yml text eol=lf

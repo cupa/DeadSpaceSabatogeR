@@ -1,0 +1,56 @@
+# Unity generated
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+/Assets/Plugins/Editor/JetBrains*
+
+# IDE / OS
+.vs/
+.vscode/
+.idea/
+*.csproj
+*.sln
+*.slnx
+*.suo
+*.user
+*.userprefs
+*.pidb
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+*.DotSettings.user
+Thumbs.db
+Desktop.ini
+.DS_Store
+*.pdb.meta
+*.mdb.meta
+sysinfo.txt
+hs_err_pid*.log
+replay_pid*.log
+
+# Local project notes (never commit)
+/KICKOFF.md
+/TASKS.md
+/Notes/
+
+# Game data: users supply their own APK. Never commit anything extracted from it.
+*.apk
+*.obb
+*.m3g
+*.sb
+*.sps
+*.sph
+/Assets/StreamingAssets/
+/Assets/_Local/
+/Assets/_Local.meta
+/ExtractedData/
+
+# Local texture overrides (user content)
+/TextureOverrides/

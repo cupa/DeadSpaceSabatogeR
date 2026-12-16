@@ -1,0 +1,13 @@
+{
+    "name": "DeadSpace.Import",
+    "rootNamespace": "DeadSpace.Import",
+    "references": [
+        "DeadSpace.Core",
+        "DeadSpace.DataSource",
+        "DeadSpace.Formats",
+        "Unity.Burst",
+        "Unity.Mathematics"
+    ],
+    "autoReferenced": false,
+    "allowUnsafeCode": true
+}

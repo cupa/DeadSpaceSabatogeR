@@ -1,0 +1,6 @@
+{
+    "name": "DeadSpace.Audio",
+    "rootNamespace": "DeadSpace.Audio",
+    "references": ["DeadSpace.Core", "DeadSpace.Formats", "DeadSpace.Import"],
+    "autoReferenced": false
+}

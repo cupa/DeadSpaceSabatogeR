@@ -1,0 +1,9 @@
+{
+    "name": "DeadSpace.Tests.PlayMode",
+    "rootNamespace": "DeadSpace.Tests",
+    "references": ["DeadSpace.Core", "DeadSpace.DataSource", "DeadSpace.World", "DeadSpace.App", "DeadSpace.Gameplay", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+    "overrideReferences": true,
+    "precompiledReferences": ["nunit.framework.dll"],
+    "defineConstraints": ["UNITY_INCLUDE_TESTS"],
+    "autoReferenced": false
+}

@@ -1,0 +1,6 @@
+{
+    "name": "DeadSpace.Input",
+    "rootNamespace": "DeadSpace.Input",
+    "references": ["DeadSpace.Core", "Unity.InputSystem"],
+    "autoReferenced": false
+}

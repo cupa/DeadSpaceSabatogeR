@@ -1,0 +1,59 @@
+# Signs the macOS build when a release is published.
+#
+# The Mac app is built on Windows (Dead Space > Build > macOS, then Package Release), where it can't be code signed,
+# and macOS won't run unsigned Apple Silicon code. This takes the release's *-macOS-arm64.zip, signs the app ad hoc on
+# GitHub's Mac (no Apple developer account), checks the signature and puts the signed zip back in the release under the
+# same name, so RecompLauncher and players download the signed one. Players still right-click > Open the first time.
+#
+# Nothing runs until a release is published. On a private repository the Mac minutes come out of the account's
+# Actions allowance; on a public one they are free.
+name: Sign macOS build
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag whose macOS zip to sign
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  sign:
+    runs-on: macos-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - name: Download the macOS zip
+        id: fetch
+        run: |
+          asset=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -E -- '-macOS-arm64\.zip$' | head -n 1 || true)
+          if [ -z "$asset" ]; then
+            echo "No *-macOS-arm64.zip in release $TAG; nothing to sign."
+            echo "asset=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$asset" --dir in
+          echo "asset=$asset" >> "$GITHUB_OUTPUT"
+
+      - name: Sign the app
+        if: steps.fetch.outputs.asset != ''
+        run: |
+          mkdir build
+          ditto -x -k "in/${{ steps.fetch.outputs.asset }}" build
+          app=$(find build -maxdepth 1 -name '*.app' | head -n 1)
+          test -n "$app"
+          xattr -cr "$app"
+          codesign --force --deep --sign - "$app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          mkdir out
+          # The zip's top holds the app, recomplauncher.json and the README, as before.
+          (cd build && ditto -c -k --norsrc . "../out/${{ steps.fetch.outputs.asset }}")
+
+      - name: Replace the zip in the release
+        if: steps.fetch.outputs.asset != ''
+        run: gh release upload "$TAG" "out/${{ steps.fetch.outputs.asset }}" --repo "$GITHUB_REPOSITORY" --clobber

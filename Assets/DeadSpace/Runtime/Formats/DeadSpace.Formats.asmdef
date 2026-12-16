@@ -1,0 +1,8 @@
+{
+    "name": "DeadSpace.Formats",
+    "rootNamespace": "DeadSpace.Formats",
+    "references": [],
+    "autoReferenced": false,
+    "noEngineReferences": true,
+    "allowUnsafeCode": true
+}
