@@ -34,7 +34,25 @@ namespace DeadSpace.Import
         private static string Identity(IGameFileSystem files, IReadOnlyList<string> paths)
         {
             var kind = files is LayeredFileSystem l ? $"android={l.HasAndroid} ios={l.HasIos} hd={l.UseHd}" : files.GetType().Name;
-            return $"{kind} files={paths.Count} v1";
+            return $"{kind} files={paths.Count} v2";
+        }
+
+        /// <summary>
+        /// With the iPad's HD art in use, the files only its HD folders have (the specular maps and cube maps, the
+        /// super brute and lurker skins, the dynamic text sheets), named as plain paths like the rest: reading one
+        /// through the layered data serves the HD file.
+        /// </summary>
+        private static IEnumerable<string> HdOnly(IGameFileSystem files, List<string> listed)
+        {
+            if (files is not LayeredFileSystem { UseHd: true } layered || layered.Ios == null) yield break;
+            var seen = new HashSet<string>(listed, StringComparer.OrdinalIgnoreCase);
+            foreach (var prefix in Folders)
+            foreach (var hd in layered.Ios.Enumerate(IpaFileSystem.HdPrefix + prefix))
+            {
+                if (!hd.EndsWith(".m3g", StringComparison.OrdinalIgnoreCase)) continue;
+                var plain = hd.Substring(IpaFileSystem.HdPrefix.Length);
+                if (seen.Add(plain)) yield return plain;
+            }
         }
 
         /// <summary>Exports into <paramref name="overridesFolder"/>/Original Textures unless it is already up to date.</summary>
@@ -44,6 +62,7 @@ namespace DeadSpace.Import
             var paths = new List<string>();
             foreach (var prefix in Folders)
                 paths.AddRange(files.Enumerate(prefix).Where(p => p.EndsWith(".m3g", StringComparison.OrdinalIgnoreCase)));
+            paths.AddRange(HdOnly(files, paths));
             var identity = Identity(files, paths);
             var stamp = Path.Combine(folder, StampName);
             try

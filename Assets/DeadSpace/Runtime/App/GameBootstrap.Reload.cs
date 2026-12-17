@@ -121,7 +121,7 @@ namespace DeadSpace.App
         /// </summary>
         private bool ReloadBeforeLevel(int number)
         {
-            if (_reloading || InSurvival || !TexturesChanged()) return false;
+            if (_reloading || InSurvival || InTestMap || !TexturesChanged()) return false;
             _levelNumber = number;
             _resumeAfterReload = ResumeLevelAfterReload;
             StartCoroutine(ReloadGameData(keepGame: true));

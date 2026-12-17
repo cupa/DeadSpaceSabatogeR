@@ -27,6 +27,10 @@ namespace DeadSpace.UI
             ["WALLPAPER_NOT_SAVED"] = "The wallpaper couldn't be saved.",
             ["WALLPAPER_SAVE_CONFIRM"] = "Save this wallpaper to your Pictures folder?",
             ["RESET_CONTROLS_CONFIRM"] = "Put every control back to its default?",
+            ["UNLOCK_ALL"] = "Unlock All",
+            ["RESET_UNLOCK"] = "Reset Unlock",
+            ["RESET_UNLOCK_CONFIRM"] = "Lock the difficulties you haven't earned through gameplay again?",
+            ["UNLOCK_ALL_CONFIRM"] = "All difficulties can be unlocked through gameplay. If you'd like to unlock them right now, confirm.",
             // The DLC modules' names and descriptions came from EA's store server.
             ["DLC_ATTACK"] = "Damage Booster",
             ["DLC_ATTACK_DESC"] = "Description: An attack module for your RIG. Every weapon deals 25% more damage to Necromorphs.",

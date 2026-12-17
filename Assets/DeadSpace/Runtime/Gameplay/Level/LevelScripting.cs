@@ -193,14 +193,15 @@ namespace DeadSpace.Gameplay.Level
                     // A frame without panels (env_door_m archway) never opens, so like GameObjectDoor::onOpen
                     // its "use" triggers never fire.
                 }
-                else if (triggers != null && string.Equals(leaf, PowerNodeLockPrefab, StringComparison.OrdinalIgnoreCase))
+                // Made from the object type alone, like the original: one with nothing to trigger (the test maps') still works.
+                else if (string.Equals(leaf, PowerNodeLockPrefab, StringComparison.OrdinalIgnoreCase))
                 {
                     var nodeLock = actor.gameObject.AddComponent<PowerNodeLock>();
                     nodeLock.Initialize(triggers, sounds, inventory);
                     nodeLock.Requested += l => NodeLockRequested?.Invoke(l);
                     usables.Add(nodeLock);
                 }
-                else if (triggers != null && string.Equals(leaf, PowerCellDockPrefab, StringComparison.OrdinalIgnoreCase))
+                else if (string.Equals(leaf, PowerCellDockPrefab, StringComparison.OrdinalIgnoreCase))
                 {
                     // Used by docking a power cell with kinesis, never by hand.
                     actor.gameObject.AddComponent<PowerCellDock>().Initialize(triggers, player.GetComponent<PlayerKinesis>());

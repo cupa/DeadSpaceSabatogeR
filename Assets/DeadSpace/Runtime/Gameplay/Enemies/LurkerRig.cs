@@ -11,6 +11,8 @@ namespace DeadSpace.Gameplay.Enemies
         // The model's own skin, and the uber lurker's (GameObjectLurker::init).
         public const string Texture = "textures/texture_lurker.m3g";
         public const string UberTexture = "textures/texture_lurker_uber.m3g";
+        /// <summary>An unused skin in the iPad's HD art only (no model or data names it).</summary>
+        public const string SuperTexture = "textures/texture_super_lurker.m3g";
         public const string ProjectileModelFile = "models/lurker_projectile.m3g";
 
         /// <summary>The projectile model's spinning node (its name is misspelt in the data).</summary>

@@ -206,6 +206,7 @@ namespace DeadSpace.App
         private void EnterFrontEnd()
         {
             InFrontEnd = true;
+            _testMap = null;
             _input.SetMenuMode(true);
             UnityEngine.Cursor.lockState = CursorLockMode.None;
             UnityEngine.Cursor.visible = true;
@@ -332,8 +333,15 @@ namespace DeadSpace.App
         private void ShowDifficulty(int profile, bool fromProfiles)
         {
             _difficultyScreen?.Root.RemoveFromHierarchy();
-            _difficultyScreen = new DifficultyScreen(_layouts, _document.rootVisualElement, _unlocks.HardUnlocked, fromProfiles);
+            _difficultyScreen = new DifficultyScreen(_layouts, _document.rootVisualElement, _unlocks.AllDifficulties, fromProfiles,
+                _unlocks.UnlockButtonKey);
             _difficultyScreen.DifficultyChosen += difficulty => StartCoroutine(PlayProfile(profile, difficulty));
+            // Unlock All / Reset Unlock: the screen comes back with the difficulties it now has.
+            _difficultyScreen.UnlockToggled += () =>
+            {
+                _unlocks.ToggleButtonUnlock();
+                ShowDifficulty(profile, fromProfiles);
+            };
             if (fromProfiles) _difficultyScreen.BackChosen += () => ShowFront(_profileScreen, null);
             ShowFront(_difficultyScreen, null);
         }
@@ -590,6 +598,7 @@ namespace DeadSpace.App
             if (_input != null) _input.TouchEnabled = _settings.TouchControls;
             // Accessibility: the camera's shoulder, the pad's layout and the menus' sides, each on its own.
             ThirdPersonCamera.ShoulderMode = Mathf.Clamp(_settings.ShoulderMode, 0, 2);
+            ThirdPersonCamera.RunZoomOut = _settings.RunZoomOut;
             _input?.SetPadLayout(_settings.StickLayout, _settings.SwapTriggers);
             if (_hud != null) _hud.MirrorMenus = _settings.MirrorMenus;
             if (_rigScreen != null) _rigScreen.MirrorMenus = _settings.MirrorMenus;
@@ -675,6 +684,11 @@ namespace DeadSpace.App
                     _choices.Add(new OptionChoice("Camera shoulder", () => ShoulderNames[Mathf.Clamp(Settings.ShoulderMode, 0, 2)], d =>
                     {
                         Settings.ShoulderMode = Wrap(Settings.ShoulderMode + d, ShoulderNames.Length);
+                        _game.ApplySettings();
+                    }) { Category = OptionCategory.Accessibility, Leading = true });
+                    _choices.Add(new OptionChoice("Run zoom-out", () => Settings.RunZoomOut ? "On" : "Off", _ =>
+                    {
+                        Settings.RunZoomOut = !Settings.RunZoomOut;
                         _game.ApplySettings();
                     }) { Category = OptionCategory.Accessibility, Leading = true });
                     _choices.Add(new OptionChoice("Stick layout", () => DeadSpace.Input.PadLayout.Names[Mathf.Clamp(Settings.StickLayout, 0, 3)], d =>

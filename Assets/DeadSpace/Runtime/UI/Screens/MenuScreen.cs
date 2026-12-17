@@ -17,6 +17,8 @@ namespace DeadSpace.UI.Screens
     public abstract class MenuScreen
     {
         protected const float ReferenceHeight = 320f;
+        // The original's screen, 480 x 320: the narrowest the menus are laid out for.
+        private const float MinStageWidth = 480f;
         private const float RepeatDelay = 0.4f, RepeatInterval = 0.12f;
 
         protected readonly LayoutContext Layouts;
@@ -178,6 +180,7 @@ namespace DeadSpace.UI.Screens
         /// <summary>Reads the menu controls (each frame while open; runs on unscaled time, the game is paused).</summary>
         public void Tick(GameInput input)
         {
+            LastInput = input;
             if (_opening) StepTransition();
             if (!CanReceiveInput) return;
             if (Popup.IsOpen)
@@ -219,6 +222,9 @@ namespace DeadSpace.UI.Screens
 
         protected virtual void OnOpen() { }
         protected virtual void OnClose() { }
+        /// <summary>The input the screen was last ticked with.</summary>
+        protected GameInput LastInput { get; private set; }
+
         protected virtual void OnTick() { }
         protected virtual void OnTab(int direction) { }
 
@@ -236,8 +242,12 @@ namespace DeadSpace.UI.Screens
             var width = Root.resolvedStyle.width;
             var height = Root.resolvedStyle.height;
             if (width <= 0f || height <= 0f || float.IsNaN(width)) return;
-            var scale = height / ReferenceHeight;
+            // Fit the height, but never narrower than the original's 3:2 screen: on a 4:3 or 5:4 one the layouts,
+            // laid out for that width at least, ran off the side and under the page arrows. There it fits the width
+            // instead, centred top to bottom.
+            var scale = Mathf.Min(height / ReferenceHeight, width / MinStageWidth);
             StageWidth = width / scale;
+            Stage.style.top = (height - ReferenceHeight * scale) * 0.5f;
             Stage.style.width = StageWidth;
             Stage.style.height = ReferenceHeight;
             Stage.style.scale = new Scale(new Vector3(scale, scale, 1f));

@@ -20,5 +20,16 @@ namespace DeadSpace.Tests
             Assert.That(index.Levels.All(l => TestGameData.Files.Exists(l.SceneFile)), Is.True);
             Assert.That(index.IndexOf("maps/03_water_01.scene.sb"), Is.EqualTo(ids.IndexOf("03_water_01")));
         }
+
+        [Test]
+        public void TestMaps_AreTheLevelsInNoChapter()
+        {
+            var index = new LevelIndex(TestGameData.Files.ReadAllBytes(LevelIndex.Path));
+            var ids = index.TestMaps.Select(l => l.Id).ToList();
+
+            Assert.That(ids, Is.EquivalentTo(new[] { "test_map", "test_ag", "test_freakout", "ui_test", "telekinesis_test" }));
+            Assert.That(index.TestMaps.All(l => TestGameData.Files.Exists(l.SceneFile)), Is.True);
+            Assert.That(ids.Intersect(index.Levels.Select(l => l.Id)), Is.Empty);
+        }
     }
 }

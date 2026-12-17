@@ -160,6 +160,7 @@ namespace DeadSpace.App
             if (_sounds != null) _sounds.StopAll();
             Pickup.AnyRefused -= OnPickupRefused;
             DeadSpace.Gameplay.DlcModules.Changed -= OnDlcChanged;
+            _achievements?.Detach();
             _uiSprites?.Dispose();
             _dynamicText?.Dispose();
             _fonts?.Dispose();
@@ -380,9 +381,10 @@ namespace DeadSpace.App
         {
             _hud.Root.style.display = DisplayStyle.Flex;
             _setupLaps.Restart(); _setupLog.Clear();
-            var entry = _survivalEntry ?? _levelIndex.Levels[_levelNumber];
+            var entry = _survivalEntry ?? _testMap ?? _levelIndex.Levels[_levelNumber];
             UnityEngine.Debug.Log(InSurvival
                 ? $"[GameBootstrap] Survival ({_survivalMode}): {entry.Id}"
+                : InTestMap ? $"[GameBootstrap] Test map: {entry.Id}"
                 : $"[GameBootstrap] Level {_levelNumber + 1}/{_levelIndex.Levels.Count}: {entry.Id} (chapter {entry.Chapter})");
             _level = _builtLevel ?? _levels.Load(entry.SceneFile);
             _builtLevel = null;
@@ -405,7 +407,7 @@ namespace DeadSpace.App
             WatchForTutorials(_player);
 
             ApplySettings();
-            if (!InSurvival) SaveProgress();
+            if (!InSurvival && !InTestMap) SaveProgress();
             SetupLap("settings+save");
 
             _scripting = new GameObject("Level Scripting").AddComponent<LevelScripting>();
@@ -481,6 +483,8 @@ namespace DeadSpace.App
             SetUpBoss(_level, factory);
             SetupLap("boss");
             _scripting.Fog.Initialize(_player.transform, TramRide.IsTramLevel(_level.Root.transform), boss: _boss != null);
+            var view = Camera.main != null ? Camera.main.GetComponent<ThirdPersonCamera>() : null;
+            if (view != null) view.DefaultFieldOfView = _boss != null ? 60f : 50f;
             // The tram rides between sectors: the tunnel runs by while the waves come aboard.
             if (TramRide.IsTramLevel(_level.Root.transform))
             {
@@ -668,6 +672,19 @@ namespace DeadSpace.App
         };
 
         /// <summary>
+        /// On the loading screen the pointer is free while the keyboard and mouse are in use, so its arrows can be
+        /// clicked, and hidden away otherwise. Setting up the level's camera captures it, so this runs each frame
+        /// the screen waits; play captures it again when the screen closes.
+        /// </summary>
+        private void LoaderCursor()
+        {
+            var free = _input.CurrentDevice == ControlDevice.KeyboardMouse;
+            var mode = free ? CursorLockMode.None : CursorLockMode.Locked;
+            if (UnityEngine.Cursor.lockState != mode) UnityEngine.Cursor.lockState = mode;
+            UnityEngine.Cursor.visible = free;
+        }
+
+        /// <summary>
         /// Application::loadLevel with LayerLoadingWait: the loading screen comes up (and is drawn) before the level is
         /// built, then waits, the game held still, until the player goes on.
         /// </summary>
@@ -680,8 +697,7 @@ namespace DeadSpace.App
             }
             var timer = System.Diagnostics.Stopwatch.StartNew();
             _input.SetMenuMode(true);
-            UnityEngine.Cursor.lockState = CursorLockMode.None;
-            UnityEngine.Cursor.visible = true;
+            LoaderCursor();
             _loading.Show();
             _loading.Tick(_input);
             yield return null;
@@ -692,7 +708,7 @@ namespace DeadSpace.App
                 yield return null;
             }
             // The level's scene is built a slice a frame under the turning loader, then set up in one go.
-            var entry = _survivalEntry ?? _levelIndex.Levels[_levelNumber];
+            var entry = _survivalEntry ?? _testMap ?? _levelIndex.Levels[_levelNumber];
             var building = _levels.LoadGradually(entry.SceneFile, LoadSliceSeconds, level => _builtLevel = level);
             while (building.MoveNext())
             {
@@ -719,6 +735,7 @@ namespace DeadSpace.App
             _loading.MarkLoaded();
             while (_loading.IsOpen)
             {
+                LoaderCursor();
                 _loading.Tick(_input);
                 yield return null;
             }
@@ -991,7 +1008,7 @@ namespace DeadSpace.App
 
         private void OnLevelCompleted()
         {
-            if (_changingLevel || InSurvival) return;
+            if (_changingLevel || InSurvival || InTestMap) return;
             _checkpoint = null;
             _achievements?.LevelCompleted(_levelNumber, _save != null ? _save.PlaySeconds : 0f, _levelNumber + 1 >= _levelIndex.Levels.Count,
                 (int)Gameplay.GameDifficulty.Current);

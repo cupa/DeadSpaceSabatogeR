@@ -58,6 +58,9 @@ namespace DeadSpace.App
         /// </summary>
         public int ShoulderMode { get; set; }
 
+        /// <summary>Accessibility > Run zoom-out: running widens the view, as in the original (on by default).</summary>
+        public bool RunZoomOut { get; set; } = true;
+
         /// <summary>Accessibility > Stick layout (a pad's sticks): 0 default, 1 southpaw, 2 legacy, 3 legacy southpaw.</summary>
         public int StickLayout { get; set; }
 
@@ -160,6 +163,7 @@ namespace DeadSpace.App
                 TouchControls = PlayerPrefs.GetInt(Prefix + "TouchControls", 1) != 0,
                 TouchSwapped = PlayerPrefs.GetInt(Prefix + "TouchSwapped", 0) != 0,
                 ShoulderMode = PlayerPrefs.GetInt(Prefix + "ShoulderMode", 0),
+                RunZoomOut = PlayerPrefs.GetInt(Prefix + "RunZoomOut2", 1) != 0,
                 StickLayout = PlayerPrefs.GetInt(Prefix + "StickLayout", 0),
                 SwapTriggers = PlayerPrefs.GetInt(Prefix + "SwapTriggers", 0) != 0,
                 MirrorMenus = PlayerPrefs.GetInt(Prefix + "MirrorMenus", 0) != 0,
@@ -219,6 +223,7 @@ namespace DeadSpace.App
             PlayerPrefs.SetInt(Prefix + "TouchControls", TouchControls ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "TouchSwapped", TouchSwapped ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "ShoulderMode", ShoulderMode);
+            PlayerPrefs.SetInt(Prefix + "RunZoomOut2", RunZoomOut ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "StickLayout", StickLayout);
             PlayerPrefs.SetInt(Prefix + "SwapTriggers", SwapTriggers ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "MirrorMenus", MirrorMenus ? 1 : 0);

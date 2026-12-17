@@ -24,9 +24,11 @@ namespace DeadSpace.Gameplay.Player
     [RequireComponent(typeof(CharacterController))]
     public sealed class PlayerController : MonoBehaviour
     {
-        // Speeds match the authored animations (foot travel measured from the clips) so feet don't slide.
-        [SerializeField] private float walkSpeed = 1.14f;
-        [SerializeField] private float runSpeed = 2.8f;
+        // The original's speeds (GameObjectPlayable::updateAction: Tweaks 0x2c walking, 0x30 backing away, 0x34
+        // running), m/s at full stick. The clips' own foot travel is slower (1.14 and 2.8), so the feet slide a little,
+        // as they do in the original.
+        [SerializeField] private float walkSpeed = 2f;
+        [SerializeField] private float runSpeed = 3.5f;
         [SerializeField] private float aimSpeed = 1.14f;
         [SerializeField] private float turnSpeed = 720f;
         [SerializeField] private float acceleration = 12f;
@@ -637,7 +639,11 @@ namespace DeadSpace.Gameplay.Player
                     return;
                 }
             }
+            var wasAiming = IsAiming;
             IsAiming = IsArmed && !Frozen && !ActionsLocked && _input.IsAiming && !InFullBodyAction && !IsHolding;
+            // Letting go of aim puts the gun back to idle (GameObjectPlayable::setAiming): the corer's beam and the
+            // ripper's blade end with it, rather than staying out on the last aim line.
+            if (wasAiming && !IsAiming && _arsenal != null) _arsenal.Current?.StopAction();
             _camera.IsAiming = IsAiming || IsHolding;
             // GameObjectPlayable::setRunning: the camera knows when he runs (the FOV hallucination works on it).
             _camera.IsRunning = !_camera.IsAiming && !InFullBodyAction && _input.IsRunning && _input.Move.sqrMagnitude > 0.04f;

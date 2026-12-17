@@ -64,8 +64,8 @@ namespace DeadSpace.UI.Screens
                     if (_rings[i] != null) _rings[i].style.transformOrigin = new TransformOrigin(Length.Percent(50), Length.Percent(50), 0);
                 }
                 _tipElement = View.Find("TEXT_TIPS");
-                Arrow(_arrowLeft = View.Find("ARROW_LEFT"), -1);
-                Arrow(_arrowRight = View.Find("ARROW_RIGHT"), 1);
+                _arrowLeft = View.Find("ARROW_LEFT");
+                _arrowRight = View.Find("ARROW_RIGHT");
             }
 
             var style = layouts.Text("FONT_LARGE_WHITE");
@@ -80,14 +80,6 @@ namespace DeadSpace.UI.Screens
             _continue.style.color = style.Color;
             _continue.style.display = DisplayStyle.None;
             Stage.Add(_continue);
-
-            // Clicking anywhere goes on once the level is ready. Fingers are read from the touchscreen instead (see
-            // ReadTouch): not every platform hands touches to the UI, and a swipe must not count as a tap.
-            Root.RegisterCallback<PointerDownEvent>(e =>
-            {
-                if (e.pointerType == UnityEngine.UIElements.PointerType.touch && _gesture != null) return;
-                if (e.button == 0 && IsLoaded && IsOpen) Continue();
-            });
         }
 
         protected override string OpenSound => null;
@@ -137,6 +129,7 @@ namespace DeadSpace.UI.Screens
         protected override void OnTick()
         {
             ReadTouch();
+            ReadClick();
             var dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
             _angle += SpinRate * dt;
             for (var i = 0; i < _rings.Length; i++)
@@ -201,6 +194,19 @@ namespace DeadSpace.UI.Screens
             }
         }
 
+        /// <summary>
+        /// A left click on an arrow pages through the hints, anywhere else goes on once the level is ready. Read from
+        /// the mouse rather than the UI's pointer events, which didn't reach the screen (the click did nothing).
+        /// Fingers are read by ReadTouch.
+        /// </summary>
+        private void ReadClick()
+        {
+            if (!IsOpen || LastInput == null || !LastInput.MenuClicked(out var point)) return;
+            if (Hits(_arrowLeft, point)) Browse(-1);
+            else if (Hits(_arrowRight, point)) Browse(1);
+            else if (IsLoaded) Continue();
+        }
+
         /// <summary>A screen point (pixels, origin bottom-left) is on the element, give or take a finger's width.</summary>
         private bool Hits(VisualElement element, Vector2 screenPoint)
         {
@@ -238,23 +244,6 @@ namespace DeadSpace.UI.Screens
             View?.SetText("TEXT_TIPS", _tipText(_tip, device) ?? string.Empty);
             View?.SetText("TEXT_SWIPE", _browseHint(device));
             _continue.text = _continueHint(device);
-        }
-
-        private void Arrow(VisualElement arrow, int step)
-        {
-            if (arrow == null) return;
-            arrow.pickingMode = PickingMode.Position;
-            arrow.RegisterCallback<PointerDownEvent>(e =>
-            {
-                if (e.pointerType == UnityEngine.UIElements.PointerType.touch && _gesture != null)
-                {
-                    e.StopPropagation();
-                    return;
-                }
-                if (e.button != 0 || !IsOpen) return;
-                Browse(step);
-                e.StopPropagation();
-            });
         }
     }
 }

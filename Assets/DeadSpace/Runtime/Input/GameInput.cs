@@ -220,6 +220,17 @@ namespace DeadSpace.Input
         public bool MenuSubmitPressed => _menuSubmit.WasPressedThisFrame();
         public bool MenuBackPressed => _menuBack.WasPressedThisFrame();
 
+        /// <summary>
+        /// The left mouse button went down this frame, where (screen pixels, origin bottom-left), for screens that
+        /// go on at a click anywhere. A finger's echo on the mouse doesn't count.
+        /// </summary>
+        public bool MenuClicked(out Vector2 position)
+        {
+            var mouse = Mouse.current;
+            position = mouse?.position.ReadValue() ?? Vector2.zero;
+            return mouse != null && mouse.leftButton.wasPressedThisFrame && !FingerDown;
+        }
+
         /// <summary>-1 previous tab, +1 next tab, 0 none, this frame.</summary>
         public int MenuTabPressed => _menuTab.WasPressedThisFrame() ? (_menuTab.ReadValue<float>() < 0f ? -1 : 1) : 0;
 

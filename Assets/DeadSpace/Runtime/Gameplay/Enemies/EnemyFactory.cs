@@ -15,6 +15,12 @@ namespace DeadSpace.Gameplay.Enemies
     /// <summary>Builds enemies: model, animator, physics body, damageable zones and behaviour.</summary>
     public sealed class EnemyFactory
     {
+        /// <summary>
+        /// Debug panel: brutes and lurkers made from now on wear the unused "super" skins of the iPad's HD art
+        /// (only there with the iPad release and its HD art on; otherwise nothing changes).
+        /// </summary>
+        public static bool DebugSuperTextures { get; set; }
+
         private readonly GameAssets _assets;
         private readonly PathGraph _paths;
         private readonly PlayerHealth _player;
@@ -391,6 +397,7 @@ namespace DeadSpace.Gameplay.Enemies
             // Teeth first: the uber skin's copy of each material keeps the cut-out (and is no longer named "brute").
             CutOutTeeth(model.Root);
             if (uber) ReplaceTexture(model.Root, BruteRig.Texture, BruteRig.UberTexture);
+            if (DebugSuperTextures) ReplaceTexture(model.Root, uber ? BruteRig.UberTexture : BruteRig.Texture, BruteRig.SuperTexture);
             FillCutOuts(model.Root);
 
             var body = enemy.AddComponent<CharacterController>();
@@ -574,6 +581,7 @@ namespace DeadSpace.Gameplay.Enemies
             visual.localRotation = Quaternion.Euler(0, 180, 0);
             var model = _assets.ModelBuilder.Build(root, LurkerRig.ModelFile, visual);
             if (uber) ReplaceTexture(model.Root, LurkerRig.Texture, LurkerRig.UberTexture);
+            if (DebugSuperTextures) ReplaceTexture(model.Root, uber ? LurkerRig.UberTexture : LurkerRig.Texture, LurkerRig.SuperTexture);
 
             // It clings to walls and ceilings, so it has no character controller: a sphere a body radius off the
             // surface keeps the player out of it (GameObjectLurker::init).

@@ -66,6 +66,9 @@ namespace DeadSpace.Gameplay.Enemies
 
         public IReadOnlyList<SpawnZone> Zones => _zones;
 
+        /// <summary>The level's enemy factory (the debug panel spawns with it).</summary>
+        public EnemyFactory Factory => _factory;
+
         /// <summary>Enemies the level places itself (the play-dead slashers), with the object that placed them.</summary>
         public IReadOnlyList<(ActorDefinition Actor, SlasherBrain Enemy)> Placed => _placed;
 

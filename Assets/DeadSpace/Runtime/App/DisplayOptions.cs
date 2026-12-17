@@ -146,7 +146,7 @@ namespace DeadSpace.App
                 {
                     Enabled = () => Upscaler == Upscalers.Off,
                 },
-                new OptionChoice("Field of view", () => S.FieldOfView == 60 ? "60° (original)" : $"{S.FieldOfView}°",
+                new OptionChoice("Field of view", () => S.FieldOfView == 60 ? "Original" : $"{Mathf.RoundToInt(S.FieldOfView * 100f / 60f)}%",
                     d => Set(() => S.FieldOfView = FieldsOfView[Wrap(Array.IndexOf(FieldsOfView, S.FieldOfView) + d, FieldsOfView.Length)])),
                 new OptionChoice("Motion blur", () => PostEffects.LevelNames[Mathf.Clamp(S.MotionBlur, 0, 2)],
                     d => Set(() => S.MotionBlur = Wrap(S.MotionBlur + d, PostEffects.LevelNames.Length))),

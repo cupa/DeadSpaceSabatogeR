@@ -113,13 +113,37 @@ namespace DeadSpace.App
             for (var i = 0; i < Math.Min(_progress.CounterNames.Count, _progress.CounterValues.Count); i++)
                 _counters[_progress.CounterNames[i]] = _progress.CounterValues[i];
 
+            _onKinesisHit = () => Count("kinesis_hits", 1);
+            _onSacBurst = () => Complete("BURST_SAC");
+            _onSwarmCleared = () => Complete("KILL_SWARM_NO_JUMP");
+            _onPregnantWhole = () => Complete("PREGNANT_KILL_NO_SAC");
+            _onStasis = (_, on) => { if (on) Count("stasis_hits", 1); };
             GameStats.Killed += OnKilled;
             GameStats.Severed += OnSevered;
-            GameStats.KinesisHit += () => Count("kinesis_hits", 1);
-            GameStats.SacBurst += () => Complete("BURST_SAC");
-            GameStats.SwarmClearedWithoutJump += () => Complete("KILL_SWARM_NO_JUMP");
-            GameStats.PregnantKilledWhole += () => Complete("PREGNANT_KILL_NO_SAC");
-            Stasis.Changed += (_, on) => { if (on) Count("stasis_hits", 1); };
+            GameStats.KinesisHit += _onKinesisHit;
+            GameStats.SacBurst += _onSacBurst;
+            GameStats.SwarmClearedWithoutJump += _onSwarmCleared;
+            GameStats.PregnantKilledWhole += _onPregnantWhole;
+            Stasis.Changed += _onStasis;
+        }
+
+        private readonly Action _onKinesisHit, _onSacBurst, _onSwarmCleared, _onPregnantWhole;
+        private readonly Action<Stasis, bool> _onStasis;
+
+        /// <summary>
+        /// Stops listening to the game's stats (the game is going away). They are static, and outlive play mode in the
+        /// editor: left attached, a later edit-mode test's sever counted towards an achievement and showed its card
+        /// through the last session's closed game files.
+        /// </summary>
+        public void Detach()
+        {
+            GameStats.Killed -= OnKilled;
+            GameStats.Severed -= OnSevered;
+            GameStats.KinesisHit -= _onKinesisHit;
+            GameStats.SacBurst -= _onSacBurst;
+            GameStats.SwarmClearedWithoutJump -= _onSwarmCleared;
+            GameStats.PregnantKilledWhole -= _onPregnantWhole;
+            Stasis.Changed -= _onStasis;
         }
 
         public bool IsCompleted(Entry entry) => _completed.Contains(entry.Name);

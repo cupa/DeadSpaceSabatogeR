@@ -102,7 +102,7 @@ namespace DeadSpace.App
         /// <summary>Saves the game as it stands into the profile (and keeps it for a restart after dying).</summary>
         private void SaveCheckpoint()
         {
-            if (_scripting == null || _player == null || _player.Health.IsDead) return;
+            if (_scripting == null || _player == null || _player.Health.IsDead || InTestMap) return;
             var data = new CheckpointData
             {
                 Valid = true,
@@ -140,7 +140,7 @@ namespace DeadSpace.App
         {
             var player = _player;
             yield return new WaitForSeconds(RestartDelay);
-            if (player == null || player != _player || _changingLevel || InSurvival) yield break;
+            if (player == null || player != _player || _changingLevel || InSurvival || InTestMap) yield break;
             _menu?.Close();
             _hud.Root.style.display = DisplayStyle.None;
             OpenMenu(_deathScreen, pauseWorld: false);

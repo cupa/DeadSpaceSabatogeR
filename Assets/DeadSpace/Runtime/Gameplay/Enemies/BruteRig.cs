@@ -9,6 +9,8 @@ namespace DeadSpace.Gameplay.Enemies
         public const string ModelFile = "models/brute.m3g";
         public const string Texture = "textures/texture_brute.m3g";
         public const string UberTexture = "textures/texture_brute_uber.m3g";
+        /// <summary>An unused skin in the iPad's HD art only (no model or data names it).</summary>
+        public const string SuperTexture = "textures/texture_super_brute.m3g";
         public const string SpitFile = "models/fx_brute_projectile_spit.m3g";
 
         /// <summary>Collision radius and height (Tweaks 0x5b0, 0x5ac).</summary>

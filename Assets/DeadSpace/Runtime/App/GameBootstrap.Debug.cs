@@ -7,10 +7,18 @@ namespace DeadSpace.App
 {
     /// <summary>
     /// Development cheats (editor and development builds): F10 opens a panel to give credits, nodes, health,
-    /// ammo and every item, and to jump to any level. Play pauses while it is open.
+    /// ammo and every item, to jump to any level, and to load the developers' test maps that no menu reaches.
+    /// Play pauses while it is open.
     /// </summary>
     public sealed partial class GameBootstrap
     {
+        /// <summary>The iPad's survival prototype: its map is in the IPA but in no level index.</summary>
+        private const string RespawnTestMap = "maps/00_test_respawn.scene.sb";
+
+        /// <summary>The test map being played (debug panel), or null: nothing of it is saved.</summary>
+        private World.LevelEntry? _testMap;
+        private bool InTestMap => _testMap != null;
+
         private DebugPanel _debugPanel;
         private bool _debugGod;
         private bool _debugPausedGame;
@@ -59,10 +67,11 @@ namespace DeadSpace.App
         private string DebugStatus()
         {
             if (_player == null) return InFrontEnd ? "Front end" : "No level";
-            var entry = _levelIndex.Levels[_levelNumber];
+            var entry = _testMap ?? _levelIndex.Levels[_levelNumber];
             var health = _player.Health;
-            return $"{entry.Id} (chapter {entry.Chapter})   HP {health.Health:0}/{health.MaxHealth:0}{(_debugGod ? "  GOD" : "")}\n" +
-                   $"Credits {_player.Inventory.Credits:N0}   Nodes {_player.Inventory.Nodes}   Suit {(_player.Outfit != null ? _player.Outfit.Suit : 1)}";
+            return $"{entry.Id} ({(InTestMap ? "test map" : $"chapter {entry.Chapter}")})   HP {health.Health:0}/{health.MaxHealth:0}{(_debugGod ? "  GOD" : "")}\n" +
+                   $"Credits {_player.Inventory.Credits:N0}   Nodes {_player.Inventory.Nodes}   Suit {(_player.Outfit != null ? _player.Outfit.Suit : 1)}" +
+                   SuperTexturesStatus();
         }
 
         private void BuildDebugPanel()
@@ -92,7 +101,7 @@ namespace DeadSpace.App
             {
                 Gameplay.Level.SectorCulling.Enabled = !Gameplay.Level.SectorCulling.Enabled;
                 p.SetStatus($"Sector culling {(Gameplay.Level.SectorCulling.Enabled ? "on" : "off")}");
-            }));
+            }), ("Super textures on/off", ToggleSuperTextures));
             p.Section("Jump to level");
             var levels = _levelIndex.Levels;
             for (var i = 0; i < levels.Count; i += 3)
@@ -105,6 +114,100 @@ namespace DeadSpace.App
                 }
                 p.Row(row.ToArray());
             }
+
+            p.Section("Spawn enemy (4 m ahead)");
+            p.Row(("Slasher", () => DebugSpawn(f => f.SpawnSlasher(SpawnPoint(), FacingPlayer()))),
+                ("Slasher uber", () => DebugSpawn(f => f.SpawnSlasher(SpawnPoint(), FacingPlayer(), uber: true))),
+                ("Swarm", () => DebugSpawn(f => f.SpawnSwarm(SpawnPoint(), FacingPlayer()))));
+            p.Row(("Lurker", () => DebugSpawn(f => f.SpawnLurker(SpawnPoint(), Vector3.up, FacingPlayer() * Vector3.forward))),
+                ("Lurker uber", () => DebugSpawn(f => f.SpawnLurker(SpawnPoint(), Vector3.up, FacingPlayer() * Vector3.forward, uber: true))),
+                ("Pregnant", () => DebugSpawn(f => f.SpawnPregnant(SpawnPoint(), FacingPlayer()))));
+            p.Row(("Pregnant uber", () => DebugSpawn(f => f.SpawnPregnant(SpawnPoint(), FacingPlayer(), uber: true))),
+                ("Exploder", () => DebugSpawn(f => f.SpawnExploder(SpawnPoint(), FacingPlayer()))),
+                ("Exploder uber", () => DebugSpawn(f => f.SpawnExploder(SpawnPoint(), FacingPlayer(), uber: true))));
+            p.Row(("Brute", () => DebugSpawn(f => f.SpawnBrute(SpawnPoint(), FacingPlayer()))),
+                ("Brute uber", () => DebugSpawn(f => f.SpawnBrute(SpawnPoint(), FacingPlayer(), uber: true))));
+
+            var tests = TestMapsAvailable();
+            if (tests.Count == 0) return;
+            p.Section("Test maps (not saved)");
+            for (var i = 0; i < tests.Count; i += 3)
+            {
+                var row = new System.Collections.Generic.List<(string, System.Action)>();
+                for (var j = i; j < Mathf.Min(i + 3, tests.Count); j++)
+                {
+                    var entry = tests[j];
+                    row.Add((entry.Id, () => DebugTestMap(entry)));
+                }
+                p.Row(row.ToArray());
+            }
+        }
+
+        /// <summary>The index's test maps whose files are there, and the iPad's respawn test when the IPA is given.</summary>
+        private System.Collections.Generic.List<World.LevelEntry> TestMapsAvailable()
+        {
+            var list = new System.Collections.Generic.List<World.LevelEntry>();
+            foreach (var entry in _levelIndex.TestMaps)
+                if (_gameFiles == null || _gameFiles.Exists(entry.SceneFile)) list.Add(entry);
+            if (_gameFiles != null && _gameFiles.Exists(RespawnTestMap) && !list.Exists(e => e.SceneFile == RespawnTestMap))
+                list.Add(new World.LevelEntry("test_respawn", RespawnTestMap, 0, environmentModel: "env_gov.m3g"));
+            return list;
+        }
+
+        /// <summary>Builds a test map now, keeping what Vandal carries. Dying restarts it; its exit does nothing.</summary>
+        private void DebugTestMap(World.LevelEntry entry)
+        {
+            if (_changingLevel || InSurvival) return;
+            _testMap = entry;
+            DebugJump(_levelNumber, keepTestMap: true);
+        }
+
+        /// <summary>
+        /// The iPad's unused super brute and super lurker skins on the brutes and lurkers made from now on
+        /// (restart the level to see them on those already there).
+        /// </summary>
+        private void ToggleSuperTextures() =>
+            Gameplay.Enemies.EnemyFactory.DebugSuperTextures = !Gameplay.Enemies.EnemyFactory.DebugSuperTextures;
+
+        private string SuperTexturesStatus()
+        {
+            if (!Gameplay.Enemies.EnemyFactory.DebugSuperTextures) return string.Empty;
+            var there = _gameFiles != null && _gameFiles.Exists(Gameplay.Enemies.BruteRig.SuperTexture)
+                && _gameFiles.Exists(Gameplay.Enemies.LurkerRig.SuperTexture);
+            return there
+                ? "\nSuper textures ON: brutes and lurkers spawned from now on (restart the level)"
+                : "\nSuper textures ON, but not in this game data: needs the iPad release with iPad HD art on";
+        }
+
+        /// <summary>Makes an enemy in the running level with its factory (it hunts Vandal as one from a spawn zone would).</summary>
+        private void DebugSpawn(System.Action<Gameplay.Enemies.EnemyFactory> spawn)
+        {
+            if (_player == null || _enemies == null || _enemies.Factory == null || _changingLevel) return;
+            try
+            {
+                spawn(_enemies.Factory);
+            }
+            catch (System.Exception e)
+            {
+                UnityEngine.Debug.LogWarning($"[Debug] Spawn failed: {e.Message}");
+            }
+        }
+
+        /// <summary>The floor 4 m ahead of Vandal (or short of a wall in the way).</summary>
+        private Vector3 SpawnPoint()
+        {
+            var t = _player.transform;
+            var eye = t.position + Vector3.up * 1.2f;
+            var ahead = Vector3.ProjectOnPlane(t.forward, Vector3.up).normalized;
+            var distance = Physics.Raycast(eye, ahead, out var wall, 4f, ~0, QueryTriggerInteraction.Ignore) ? Mathf.Max(1f, wall.distance - 0.7f) : 4f;
+            var above = eye + ahead * distance;
+            return Physics.Raycast(above, Vector3.down, out var floor, 5f, ~0, QueryTriggerInteraction.Ignore) ? floor.point : t.position + ahead * distance;
+        }
+
+        private Quaternion FacingPlayer()
+        {
+            var back = -Vector3.ProjectOnPlane(_player.transform.forward, Vector3.up);
+            return back.sqrMagnitude > 0.001f ? Quaternion.LookRotation(back.normalized, Vector3.up) : Quaternion.identity;
         }
 
         private void Cheat(System.Action<PlayerController> action)
@@ -147,9 +250,10 @@ namespace DeadSpace.App
         }
 
         /// <summary>Builds another level now, keeping what Isaac carries.</summary>
-        private void DebugJump(int number)
+        private void DebugJump(int number, bool keepTestMap = false)
         {
             if (_changingLevel || number < 0 || number >= _levelIndex.Levels.Count) return;
+            if (!keepTestMap) _testMap = null;
             ShowDebugPanel(false);
             if (InFrontEnd)
             {

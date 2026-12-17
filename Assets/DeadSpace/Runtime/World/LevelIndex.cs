@@ -49,7 +49,8 @@ namespace DeadSpace.World
 
     /// <summary>
     /// The story's level order (data/level_index.sb): Chapters[] {Levels[] LevelRef{LevelId}} and Levels[]
-    /// {Level{LevelId, Map}}. Levels not referenced by a chapter (test maps) are left out.
+    /// {Level{LevelId, Map}}. Levels in no chapter and not of Type "survival" are the developers' test maps
+    /// (<see cref="TestMaps"/>), which no menu of the game reaches.
     /// </summary>
     public sealed class LevelIndex
     {
@@ -57,6 +58,7 @@ namespace DeadSpace.World
 
         private readonly List<LevelEntry> _levels = new();
         private readonly List<LevelEntry> _survival = new();
+        private readonly List<LevelEntry> _tests = new();
 
         public IReadOnlyList<LevelEntry> Levels => _levels;
 
@@ -65,6 +67,12 @@ namespace DeadSpace.World
         /// ("survival_01".."survival_04", Miner Threat, The Boom Room, Waterworks, No Pressure).
         /// </summary>
         public IReadOnlyList<LevelEntry> Survival => _survival;
+
+        /// <summary>
+        /// The developers' test maps: Levels in no chapter that aren't Survival maps ("test_map", "test_ag",
+        /// "test_freakout", "ui_test", "telekinesis_test"), in index order.
+        /// </summary>
+        public IReadOnlyList<LevelEntry> TestMaps => _tests;
 
         public LevelIndex(byte[] data)
         {
@@ -89,6 +97,7 @@ namespace DeadSpace.World
                         level.Has("ShortNameStringId") ? level["ShortNameStringId"].AsString() : string.Empty,
                         level.Has("Thumb") ? level["Thumb"].AsString() : string.Empty));
             }
+            var order = new List<string>(maps.Keys);
 
             var chapter = 0;
             foreach (var chapterValue in root["Chapters"].AsArray())
@@ -100,6 +109,13 @@ namespace DeadSpace.World
                     if (maps.TryGetValue(id, out var map))
                         _levels.Add(new LevelEntry(id, "maps/" + map, chapter, music[id], environments[id], names[id].Name, names[id].ShortName, names[id].Thumb));
                 }
+            }
+
+            foreach (var id in order)
+            {
+                if (_levels.Exists(l => string.Equals(l.Id, id, StringComparison.OrdinalIgnoreCase))
+                    || _survival.Exists(l => string.Equals(l.Id, id, StringComparison.OrdinalIgnoreCase))) continue;
+                _tests.Add(new LevelEntry(id, "maps/" + maps[id], 0, music[id], environments[id], names[id].Name, names[id].ShortName, names[id].Thumb));
             }
         }
 

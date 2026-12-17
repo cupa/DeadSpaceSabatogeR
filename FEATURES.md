@@ -67,6 +67,7 @@ For left-handed players, each a setting of its own:
 - A separate voice volume.
 - Wallpapers save to your Pictures folder.
 - Pausing also pauses voice lines.
+- **Unlock All** on the difficulty screen opens Hard and Nightmare before you have finished the game, and **Reset Unlock** takes them away again. Once you have earned them by finishing the game, the button is gone.
 
 ## Fixes over the original
 

@@ -22,7 +22,9 @@ namespace DeadSpace.Gameplay.Camera
         }
 
         [SerializeField] private Framing explore = new() { height = 1.55f, shoulder = 0.67f, distance = 1.49f, fieldOfView = 60f };
-        [SerializeField] private Framing aim = new() { height = 1.5f, shoulder = 0.55f, distance = 0.9f, fieldOfView = 45f };
+        // Aiming keeps the 50 degree view (Weapon::getAimFOV / getAimHoldFOV, Tweaks 0x210-0x22c, all 50); only the
+        // framing closes in over the shoulder.
+        [SerializeField] private Framing aim = new() { height = 1.5f, shoulder = 0.55f, distance = 0.9f, fieldOfView = 50f };
         [SerializeField] private float mouseSensitivity = 0.12f;
         [SerializeField] private float stickTurnRate = 180f;
         [SerializeField] private float aimSensitivityScale = 0.6f;
@@ -91,7 +93,7 @@ namespace DeadSpace.Gameplay.Camera
         /// The field-of-view hallucination (DementiaFov, GameObjectPlayable::setDementiaFOV / setRunning): while it
         /// lasts, running throws the view wide open, towards 140 degrees (Tweaks 0x244) at 10 degrees a second (0x248),
         /// so the further he runs down 03_water_01's tunnel the further back the world falls away; stopping eases it
-        /// back at 23.3 a second (0x240).
+        /// back at 40 a second (0x24c).
         /// </summary>
         public bool DementiaFov { get; set; }
 
@@ -99,9 +101,22 @@ namespace DeadSpace.Gameplay.Camera
         public bool IsRunning { get; set; }
 
         private const float DementiaRunFov = 140f;
-        private const float DementiaWidenRate = 10f, DementiaNarrowRate = 23.3f;
-        // Degrees the hallucination has added to the field of view.
-        private float _dementiaWidening;
+        private const float DementiaWidenRate = 10f, DementiaNarrowRate = 40f;   // Tweaks 0x248, 0x24c
+        // GameObjectPlayable::setRunning: running opens the view to 60 degrees (Tweaks 0x238) at 13.3 a second (0x23c);
+        // stopping eases it back to the mode's default at 23.3 a second (0x240).
+        private const float RunFov = 60f, RunWidenRate = 13.3f, RunNarrowRate = 23.3f;
+
+        /// <summary>
+        /// The view's resting width out of aim (GameMode::getDefaultFOV): 50 degrees on a map or the tram (Tweaks 0x210,
+        /// 0x214), 60 in a boss fight (0x218), where running changes nothing.
+        /// </summary>
+        public float DefaultFieldOfView { get; set; } = 50f;
+
+        /// <summary>Accessibility > Run zoom-out: off, running keeps the resting view (the hallucination still widens it).</summary>
+        public static bool RunZoomOut = true;
+
+        // The explore view's width as it eases between the default and running.
+        private float _exploreFov = -1f;
 
         /// <summary>The way up the camera orbits around (the player's up).</summary>
         public Vector3 Up { get; set; } = Vector3.up;
@@ -393,11 +408,12 @@ namespace DeadSpace.Gameplay.Camera
             _side = Mathf.MoveTowards(_side, OnLeftShoulder ? -1f : 1f, ShoulderSwapRate * dt);
             var shoulder = Mathf.Lerp(explore.shoulder, aim.shoulder, t) * (Mathf.SmoothStep(0f, 1f, (_side + 1f) * 0.5f) * 2f - 1f);
             var distance = Mathf.Lerp(explore.distance, aim.distance, t);
-            var baseFov = Mathf.Lerp(explore.fieldOfView, aim.fieldOfView, t) * FieldOfViewScale;
-            var widened = DementiaFov && IsRunning && !IsAiming ? Mathf.Max(0f, DementiaRunFov - baseFov) : 0f;
-            _dementiaWidening = Mathf.MoveTowards(_dementiaWidening, widened,
-                (widened > _dementiaWidening ? DementiaWidenRate : DementiaNarrowRate) * dt);
-            _camera.fieldOfView = baseFov + _dementiaWidening;
+            var running = IsRunning && !IsAiming;
+            var goal = running ? DementiaFov ? DementiaRunFov : RunZoomOut ? RunFov : DefaultFieldOfView : DefaultFieldOfView;
+            var rate = running ? DementiaFov ? DementiaWidenRate : RunWidenRate : DementiaFov ? DementiaNarrowRate : RunNarrowRate;
+            if (_exploreFov < 0f) _exploreFov = goal;
+            _exploreFov = Mathf.MoveTowards(_exploreFov, goal, rate * dt);
+            _camera.fieldOfView = Mathf.Lerp(_exploreFov, aim.fieldOfView, t) * FieldOfViewScale;
 
             var rotation = _frame * Quaternion.Euler(_pitch, _yaw, 0);
             var pivot = _target.position + _frameUp * height;

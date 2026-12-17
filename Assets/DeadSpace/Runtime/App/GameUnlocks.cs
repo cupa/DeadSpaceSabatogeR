@@ -18,6 +18,8 @@ namespace DeadSpace.App
             /// <summary>New Game+ was just unlocked and not yet announced; the difficulty it was earned on.</summary>
             public bool PlusToAnnounce;
             public int PlusDifficulty;
+            /// <summary>The difficulty screen's Unlock All was used (the port's own; finishing the game is separate).</summary>
+            public bool UnlockedByButton;
         }
 
         private readonly JsonFileStore<Data> _store = new("unlocks.json");
@@ -26,6 +28,23 @@ namespace DeadSpace.App
         public GameUnlocks() => _data = _store.Load();
 
         public bool HardUnlocked => _data.HardUnlocked;
+
+        /// <summary>Hard and Nightmare are on the difficulty screen: earned by finishing the game, or unlocked by the button.</summary>
+        public bool AllDifficulties => _data.HardUnlocked || _data.UnlockedByButton;
+
+        /// <summary>
+        /// The difficulty screen's button: "Unlock All" while some are locked and it hasn't been used, "Reset Unlock"
+        /// once it has. Null (no button) when finishing the game unlocked them, as there is nothing to undo.
+        /// </summary>
+        public string UnlockButtonKey => _data.HardUnlocked ? null : _data.UnlockedByButton ? "RESET_UNLOCK" : "UNLOCK_ALL";
+
+        /// <summary>The button was pressed (and confirmed): it unlocks, or undoes its own unlock.</summary>
+        public void ToggleButtonUnlock()
+        {
+            if (_data.HardUnlocked) return;
+            _data.UnlockedByButton = !_data.UnlockedByButton;
+            Save();
+        }
 
         /// <summary>
         /// The last level was finished (LayerGameWorld at the end of the game): Hard opens, and a first finish
