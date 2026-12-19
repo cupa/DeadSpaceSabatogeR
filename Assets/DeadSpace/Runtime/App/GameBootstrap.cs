@@ -227,6 +227,9 @@ namespace DeadSpace.App
             DeadSpace.Gameplay.DlcModules.Changed += OnDlcChanged;
 
             _assets = new GameAssets(files, unlitShader);
+            _assets.SetLocale(GameSettings.Load().Language);
+            _loadedLanguage = _assets.Locale;
+            DeadSpace.UI.PortText.Locale = _assets.Locale;
             if (files is LayeredFileSystem { UseHd: true })
             {
                 _specular = new SpecularMaps(files, _assets.Textures);
@@ -264,7 +267,7 @@ namespace DeadSpace.App
             _effects.Initialize(_assets);
 
             // The HUD is drawn with the game's own layouts, UI art and fonts.
-            _fonts = new GameFonts(files);
+            _fonts = new GameFonts(files) { WideText = _assets.WideText };
             _uiSprites = new UiSpriteLibrary(files, _assets.Models) { Upscale = _assets.Textures.UpscaleUi, Overrides = overrides };
             _dynamicText = new DynamicTextTextures(files, _fonts, Localize, _document.panelSettings.themeStyleSheet);
             var layouts = new LayoutContext(new LayoutDocument(files.ReadAllBytes(LayoutDocument.Path)), _uiSprites, _fonts, Localize);
@@ -1429,7 +1432,8 @@ namespace DeadSpace.App
         /// <summary>Text by string id: the port's own strings first, then the game's.</summary>
         private string Localize(string id) =>
             PortStrings.TryGet(id, out var own) ? own
-            : _assets.Strings.TryGet(id, out var text) ? text
+            : _assets.Strings.TryGet(id, out var text) && (!string.IsNullOrEmpty(text) || !_assets.EnglishStrings.TryGet(id, out _)) ? text
+            : _assets.EnglishStrings.TryGet(id, out text) ? text
             : PortStrings.TryGetMissing(id, out var missing) ? missing : id;
 
         private void OnObjectiveChanged()

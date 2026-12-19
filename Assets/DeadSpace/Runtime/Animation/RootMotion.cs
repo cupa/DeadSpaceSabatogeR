@@ -40,10 +40,25 @@ namespace DeadSpace.Animation
             return laps * (Z(clip.StartTime + clip.Duration) - start) + Z(clip.StartTime + Math.Max(0f, within)) - start;
         }
 
-        private float Z(float seconds)
+        /// <summary>
+        /// Metres the clip carries the character sideways (along the model's own x axis) from its start to
+        /// <paramref name="seconds"/> into it, e.g. a strafe. Looping clips add a full lap's travel per lap.
+        /// </summary>
+        public float Sideways(AnimationDefinition clip, float seconds)
+        {
+            if (clip == null || !clip.UseOffset || clip.Duration <= 0f) return 0f;
+            var laps = clip.Loops ? (float)Math.Floor(seconds / clip.Duration) : 0f;
+            var within = clip.Loops ? seconds - laps * clip.Duration : Math.Min(seconds, clip.Duration);
+            var start = Axis(clip.StartTime, 0);
+            return laps * (Axis(clip.StartTime + clip.Duration, 0) - start) + Axis(clip.StartTime + Math.Max(0f, within), 0) - start;
+        }
+
+        private float Z(float seconds) => Axis(seconds, 2);
+
+        private float Axis(float seconds, int axis)
         {
             KeyframeSampler.Sample(_track, seconds * 1000f, _sample);
-            return _sample[2];
+            return _sample[axis];
         }
 
         private static M3gNode FindNode(M3gNode node, string name)

@@ -599,6 +599,8 @@ namespace DeadSpace.App
             // Accessibility: the camera's shoulder, the pad's layout and the menus' sides, each on its own.
             ThirdPersonCamera.ShoulderMode = Mathf.Clamp(_settings.ShoulderMode, 0, 2);
             ThirdPersonCamera.RunZoomOut = _settings.RunZoomOut;
+            ThirdPersonCamera.GunKick = _settings.AimKick;
+            Gameplay.Enemies.EnemyFactory.SuperTextures = _settings.SuperEnemySkins;
             _input?.SetPadLayout(_settings.StickLayout, _settings.SwapTriggers);
             if (_hud != null) _hud.MirrorMenus = _settings.MirrorMenus;
             if (_rigScreen != null) _rigScreen.MirrorMenus = _settings.MirrorMenus;
@@ -612,6 +614,18 @@ namespace DeadSpace.App
         }
 
         /// <summary>The options screen's view of the settings; changes show at once.</summary>
+        private static string LanguageName(string locale) => locale switch
+        {
+            "de-de" => "Deutsch",
+            "es-es" => "Español",
+            "fr-fr" => "Français",
+            "it-it" => "Italiano",
+            "ja-jp" => "日本語",
+            "ko-kr" => "한국어",
+            "zh-cn" => "简体中文",
+            _ => "English",
+        };
+
         private sealed class OptionsModel : IOptionsModel
         {
             private readonly GameBootstrap _game;
@@ -675,6 +689,26 @@ namespace DeadSpace.App
                             _game.ApplySettings();
                         }) { Category = OptionCategory.Gameplay, Leading = true },
                     };
+                    // The languages the game data has text for, each named in its own language.
+                    _choices.Add(new OptionChoice("Language", () => LanguageName(Settings.Language != null && _game._assets != null && _game._assets.HasLocale(Settings.Language) ? Settings.Language : "en-us"), d =>
+                    {
+                        var shipped = new List<string>();
+                        foreach (var locale in DeadSpace.Formats.Text.StringTable.Locales)
+                            if (_game._assets != null && _game._assets.HasLocale(locale)) shipped.Add(locale);
+                        if (shipped.Count == 0) return;
+                        // Step from the language picked, not the one loaded: a new pick only loads on leaving Options
+                        // (or at the next load in a level), so stepping from the loaded one kept landing on the same.
+                        var at = shipped.IndexOf(Settings.Language);
+                        if (at < 0) at = Mathf.Max(0, shipped.IndexOf(_game._assets.Locale));
+                        Settings.Language = shipped[Wrap(at + d, shipped.Count)];
+                        _game.ApplySettings();
+                    })
+                    {
+                        Category = OptionCategory.Gameplay,
+                        Leading = true,
+                        LabelText = () => "Language" + (Settings.Language != _game._loadedLanguage
+                            ? DisplayOptions.InLevel() ? " (next load)" : " (on leaving)" : string.Empty),
+                    });
                     _choices.Add(new OptionChoice("Touch controls", () => Settings.TouchControls ? "On" : "Off", _ =>
                     {
                         Settings.TouchControls = !Settings.TouchControls;
@@ -691,6 +725,11 @@ namespace DeadSpace.App
                         Settings.RunZoomOut = !Settings.RunZoomOut;
                         _game.ApplySettings();
                     }) { Category = OptionCategory.Accessibility, Leading = true });
+                    _choices.Add(new OptionChoice("Aim kick", () => Settings.AimKick ? "On" : "Off", _ =>
+                    {
+                        Settings.AimKick = !Settings.AimKick;
+                        _game.ApplySettings();
+                    }) { Category = OptionCategory.Accessibility, Leading = true });
                     _choices.Add(new OptionChoice("Stick layout", () => DeadSpace.Input.PadLayout.Names[Mathf.Clamp(Settings.StickLayout, 0, 3)], d =>
                     {
                         Settings.StickLayout = Wrap(Settings.StickLayout + d, DeadSpace.Input.PadLayout.Names.Length);
@@ -701,7 +740,7 @@ namespace DeadSpace.App
                         Settings.SwapTriggers = !Settings.SwapTriggers;
                         _game.ApplySettings();
                     }) { Category = OptionCategory.Accessibility, Leading = true });
-                    _choices.Add(new OptionChoice("Touch layout", () => Settings.TouchSwapped ? "Move right" : "Move left", _ =>
+                    _choices.Add(new OptionChoice("Touch layout", () => Settings.TouchSwapped ? "Move on right" : "Move on left", _ =>
                     {
                         Settings.TouchSwapped = !Settings.TouchSwapped;
                         _game.ApplySettings();

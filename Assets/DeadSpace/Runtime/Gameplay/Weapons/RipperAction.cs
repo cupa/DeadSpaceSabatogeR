@@ -24,6 +24,10 @@ namespace DeadSpace.Gameplay.Weapons
         private readonly Renderer _gunBlade;
         private GameObject _blade;
         private float _remaining;
+        // How far out the blade has come: it leaves the gun and travels out at 12 m a second (updateBlade: elapsed
+        // time times Tweaks 0xa44), not appearing at the end of its reach.
+        private const float BladeOutSpeed = 12f;
+        private float _reach;
         private float _biteIn;
         private SoundHandle _spin;
         private readonly RaycastHit[] _hits = new RaycastHit[16];
@@ -45,6 +49,7 @@ namespace DeadSpace.Gameplay.Weapons
         private void Hold(Transform muzzle)
         {
             _blade = MakeBlade("RipperBlade", muzzle.position);
+            _reach = 0f;
             _remaining = Weapon.Stats.Duration;
             _biteIn = 0f;
             if (_gunBlade != null) _gunBlade.enabled = false;
@@ -117,10 +122,14 @@ namespace DeadSpace.Gameplay.Weapons
                 hitNormal = _hits[i].normal;
             }
             var place = touched != null ? Mathf.Max(0f, distance - Standoff) : range;
+            _reach = Mathf.Min(_reach + BladeOutSpeed * dt, range);
+            var reached = _reach >= place;
+            place = Mathf.Min(place, _reach);
             _blade.transform.SetPositionAndRotation(origin + direction * place, Quaternion.LookRotation(direction, Vector3.up));
 
+            // It cuts only once it has come out as far as what it meets.
             _biteIn -= dt;
-            if (touched == null || _biteIn > 0f) return;
+            if (touched == null || !reached || _biteIn > 0f) return;
             _biteIn = Weapon.Definition.TickInterval;
             var target = WeaponContext.Target(touched);
             if (target != null)

@@ -19,10 +19,25 @@ namespace DeadSpace.UI
         private const int AtlasPadding = 6;
         private const int AtlasSize = 1024;
 
+        // The game's Unicode fonts, behind every other font; the Japanese one first for its kana and kanji.
+        private static readonly string[] UnicodeFonts = { "hirakakupron-w3.otf", "Ascender_Uni.ttf" };
+
         private readonly IGameFileSystem _files;
         private readonly Dictionary<string, FontAsset> _fonts = new(StringComparer.OrdinalIgnoreCase);
 
+        // Japanese, Korean and Chinese with only the iPad release, which has no Unicode font: the system's.
+        private static readonly string[] SystemWideFonts =
+        {
+            "Yu Gothic UI", "Meiryo", "Malgun Gothic", "Microsoft YaHei", "Noto Sans CJK JP", "Noto Sans CJK KR",
+            "Noto Sans CJK SC", "Hiragino Sans", "Apple SD Gothic Neo", "PingFang SC",
+        };
+
+        private List<FontAsset> _wideFallbacks;
+
         public GameFonts(IGameFileSystem files) => _files = files;
+
+        /// <summary>The text is Japanese, Korean or Chinese: every font falls back on fonts that have its characters.</summary>
+        public bool WideText { get; set; }
 
         /// <summary>The font asset for a file name such as "RussellSquare.ttf", or null if the game has no such file.</summary>
         public FontAsset Get(string fileName)
@@ -39,8 +54,43 @@ namespace DeadSpace.UI
             if (!File.Exists(path)) File.WriteAllBytes(path, _files.ReadAllBytes(source));
 
             font = FontAsset.CreateFontAsset(path, 0, SamplingPointSize, AtlasPadding, GlyphRenderMode.SDFAA, AtlasSize, AtlasSize);
-            if (font != null) font.name = fileName;
-            return _fonts[fileName] = font;
+            if (font == null) return _fonts[fileName] = null;
+            font.name = fileName;
+            // Japanese, Korean and Chinese text: the game ships its own Unicode fonts for it (Ascender Uni, and
+            // Hiragino Kaku Gothic for Japanese). Characters the layout's font lacks are drawn from them, on as
+            // many atlas pages as the text needs.
+            font.isMultiAtlasTexturesEnabled = true;
+            _fonts[fileName] = font;
+            if (WideText && Array.IndexOf(UnicodeFonts, fileName) < 0)
+            {
+                var fallbacks = WideFallbacks();
+                if (fallbacks.Count > 0) font.fallbackFontAssetTable = new List<FontAsset>(fallbacks);
+            }
+            return font;
+        }
+
+        /// <summary>The game's Unicode fonts if it has them (the APK), else those of the system that are installed.</summary>
+        private List<FontAsset> WideFallbacks()
+        {
+            if (_wideFallbacks != null) return _wideFallbacks;
+            _wideFallbacks = new List<FontAsset>();
+            foreach (var name in UnicodeFonts)
+            {
+                var fallback = Get(name);
+                if (fallback != null) _wideFallbacks.Add(fallback);
+            }
+            if (_wideFallbacks.Count > 0) return _wideFallbacks;
+            foreach (var family in SystemWideFonts)
+            {
+                FontAsset system = null;
+                try { system = FontAsset.CreateFontAsset(family, "Regular"); }
+                catch (Exception) { system = null; }
+                if (system == null) continue;
+                system.isMultiAtlasTexturesEnabled = true;
+                _fonts["system:" + family] = system;
+                _wideFallbacks.Add(system);
+            }
+            return _wideFallbacks;
         }
 
         private readonly Dictionary<string, float> _topDrops = new(StringComparer.OrdinalIgnoreCase);

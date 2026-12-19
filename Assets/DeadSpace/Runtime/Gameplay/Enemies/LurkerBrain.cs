@@ -166,6 +166,7 @@ namespace DeadSpace.Gameplay.Enemies
 
         private void OnDestroy()
         {
+            AttackSlots.Free(this);
             if (_animator != null) _animator.Triggered -= OnAnimationTrigger;
             if (_state == State.Grapple && _playerGrapple != null) _playerGrapple.Release(this);
             if (_body == null) return;
@@ -183,6 +184,10 @@ namespace DeadSpace.Gameplay.Enemies
             var dt = Time.deltaTime * timeScale;
             _reactionCooldown -= dt;
             _timer += dt;
+            // A slot is held only for the volley or the grapple it was taken for.
+            if (_state == State.Attack) AttackSlots.FreeUnless(this, AttackKind.Ranged);
+            else if (_state == State.Grapple) AttackSlots.FreeUnless(this, AttackKind.Grapple);
+            else AttackSlots.Free(this);
 
             switch (_state)
             {
@@ -491,6 +496,13 @@ namespace DeadSpace.Gameplay.Enemies
                 Fold();
                 return;
             }
+            // Each volley is an attack (ActionAttackLurker, ranged slot 2): with another shooter at it, or two attacks
+            // already going, or Isaac held, it waits tentacles out and tries again.
+            if (!AttackSlots.TryTake(this, AttackKind.Ranged))
+            {
+                if (_state != State.Ready) Enter(State.Ready);
+                return;
+            }
             _volleys++;
             Enter(State.Attack);
             _animator.Play(LurkerRig.Clips.Attack, 0.1f, restart: true);
@@ -541,7 +553,12 @@ namespace DeadSpace.Gameplay.Enemies
             if (Vector3.Dot(transform.up, player.up) <= LurkerRig.Tuning.GrapplePlane || !CanSeePlayer()) return false;
             var duration = Length(LurkerRig.Clips.IntoGrapple) + Length(LurkerRig.Clips.IntoGrappleAir) +
                            Length(LurkerRig.Clips.IntoGrappleEnd);
-            if (!_playerGrapple.TryStart(this, true, duration)) return false;
+            if (!AttackSlots.TryTake(this, AttackKind.Grapple)) return false;
+            if (!_playerGrapple.TryStart(this, true, duration))
+            {
+                AttackSlots.Free(this);
+                return false;
+            }
 
             Enter(State.Grapple);
             _grapplePhase = GrapplePhase.Leap;
@@ -744,6 +761,7 @@ namespace DeadSpace.Gameplay.Enemies
         {
             var grappled = _state == State.Grapple;
             var killedInGrapple = grappled && _grapplePhase == GrapplePhase.Killed;
+            AttackSlots.Free(this);
             Enter(State.Dead);
             if (_stasis != null) _stasis.End();
             _animator.Speed = 1f;

@@ -228,7 +228,7 @@ namespace DeadSpace.UI.Screens
             {
                 if (label == null || (view = NewRow(SliderRowLayout, SliderRowWidth, SliderRowHeight)) == null) return;
                 widget = "BTN_MUSIC";
-                view.SetText("HEADER_MUSIC", label);
+                view.SetText("HEADER_MUSIC", PortText.T(label));
                 created = true;
             }
             var slider = view.Child(widget);
@@ -271,7 +271,7 @@ namespace DeadSpace.UI.Screens
             }
             var row = NewRow(ChoiceRowLayout, ChoiceRowWidth, ChoiceRowHeight);
             if (row == null) return;
-            row.SetText("HEADER_SUBTITLES", choice.Label);
+            row.SetText("HEADER_SUBTITLES", PortText.T(choice.Label));
             var arrows = row.Child("BTN_SUBTITLES");
             if (arrows == null) return;
             var c = new Row(choice.Category, Kind.Choice, row, arrows)
@@ -479,7 +479,7 @@ namespace DeadSpace.UI.Screens
             foreach (var (category, first, count) in _categories)
             {
                 if (_page < first || _page >= first + count) continue;
-                title = count > 1 ? $"{category}  {_page - first + 1}/{count}" : category;
+                title = count > 1 ? $"{PortText.T(category)}  {_page - first + 1}/{count}" : PortText.T(category);
                 break;
             }
             // Written as the original's menu titles are ("//Options").
@@ -600,11 +600,11 @@ namespace DeadSpace.UI.Screens
                 row.Widget.Root.style.opacity = enabled ? 1f : DisabledAlpha;
                 if (row.Kind == Kind.Button)
                 {
-                    row.Plus?.SetText(row.Option.Value?.Invoke() ?? row.Option.Label);
+                    row.Plus?.SetText(PortText.T(row.Option.Value?.Invoke() ?? row.Option.Label));
                     continue;
                 }
-                if (row.LabelText != null) row.View.SetText("HEADER_SUBTITLES", row.LabelText());
-                if (row.Text != null) row.Widget.SetText("SLIDE_TEXT", row.Text());
+                if (row.LabelText != null) row.View.SetText("HEADER_SUBTITLES", PortText.T(row.LabelText()));
+                if (row.Text != null) row.Widget.SetText("SLIDE_TEXT", PortText.T(row.Text()));
                 else if (row.GetLevel != null)
                 {
                     var level = row.GetLevel();

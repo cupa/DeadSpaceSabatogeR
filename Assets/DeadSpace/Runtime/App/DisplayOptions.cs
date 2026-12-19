@@ -175,12 +175,20 @@ namespace DeadSpace.App
                 Enabled = () => IpadHdAvailable(),
             });
             // Images in the TextureOverrides folder over the game's own (and over the HD art), and the folder.
-            choices.Insert(2, new OptionChoice("Texture overrides", () => S.TextureOverrides ? "On" : "Off",
+            choices.Insert(3, new OptionChoice("Texture overrides", () => S.TextureOverrides ? "On" : "Off",
                 _ => Set(() => S.TextureOverrides = !S.TextureOverrides))
             {
                 LabelText = () => "Texture overrides" + (Applying() ? " (applying)" : S.TextureOverrides != Loaded().Overrides ? Pending : string.Empty),
             });
-            choices.Insert(3, new OptionChoice("Overrides folder", () => "Open folder", _ => OpenOverridesFolder?.Invoke())
+            // The iPad HD art's unused super brute and super lurker skins, on the brutes and lurkers made from then on.
+            choices.Insert(2, new OptionChoice("Super enemy skins", () => !IpadHdAvailable() ? "iPad only" : S.SuperEnemySkins ? "On" : "Off",
+                _ => Set(() => S.SuperEnemySkins = !S.SuperEnemySkins))
+            {
+                // Waiting on a reload it takes the shorter name so the note fits the label.
+                LabelText = () => IpadHdAvailable() && S.SuperEnemySkins && InLevel() ? "Super skins (reload)" : "Super enemy skins",
+                Enabled = () => IpadHdAvailable() && S.IpadHdArt,
+            });
+            choices.Insert(4, new OptionChoice("Overrides folder", () => "Open folder", _ => OpenOverridesFolder?.Invoke())
             {
                 IsButton = true,
                 ButtonIcon = "DOWNLOAD",

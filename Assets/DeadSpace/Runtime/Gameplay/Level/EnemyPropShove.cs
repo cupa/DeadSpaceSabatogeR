@@ -46,7 +46,8 @@ namespace DeadSpace.Gameplay.Level
                 // crate frozen in stasis or after falling out of the level is still passed through as before.
                 if (prop.OnlyLooseInZeroG && rb != null && rb.isKinematic && !prop.IsHeld) KeepSolid(prop, centre, radius + SolidReach);
                 else if (_solid.Count > 0) PassThrough(prop);
-                if (prop.IsHeld || rb == null || rb.isKinematic) continue;
+                // A throw flying at it isn't shoved back: it's meant to hit (KinesisObject sweeps for the hitboxes).
+                if (prop.IsHeld || rb == null || rb.isKinematic || prop.InFlight) continue;
                 foreach (var collider in prop.GetComponentsInChildren<Collider>())
                 {
                     if (!collider.enabled || collider.isTrigger) continue;

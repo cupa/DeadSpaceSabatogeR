@@ -16,10 +16,10 @@ namespace DeadSpace.Gameplay.Enemies
     public sealed class EnemyFactory
     {
         /// <summary>
-        /// Debug panel: brutes and lurkers made from now on wear the unused "super" skins of the iPad's HD art
-        /// (only there with the iPad release and its HD art on; otherwise nothing changes).
+        /// Graphics > Super enemy skins: brutes and lurkers made from now on wear the unused "super" skins of the
+        /// iPad's HD art (only there with the iPad release and its HD art on; otherwise nothing changes).
         /// </summary>
-        public static bool DebugSuperTextures { get; set; }
+        public static bool SuperTextures { get; set; }
 
         private readonly GameAssets _assets;
         private readonly PathGraph _paths;
@@ -31,6 +31,8 @@ namespace DeadSpace.Gameplay.Enemies
         private RootMotion _slasherRootMotion;
         private bool _slasherRootMotionLoaded;
         private float _swarmRunSpeed = -1f;
+        // Walk, run, crawl and strafe speeds from the pregnant's clips, worked out once.
+        private float[] _pregnantSpeeds;
         private CrawlNetwork _crawlNetwork;
         private LurkerProjectiles _lurkerProjectiles;
 
@@ -210,6 +212,18 @@ namespace DeadSpace.Gameplay.Enemies
             return animator;
         }
 
+        /// <summary>
+        /// A clip's travel per second from the model's offset node (forward, or sideways for a strafe), 0 if the
+        /// model or clip carries none.
+        /// </summary>
+        private static float ClipSpeed(RootMotion motion, AnimationSet set, string clip, bool sideways)
+        {
+            var definition = set.DefinitionOf(set.IndexOf(clip));
+            if (motion == null || definition == null || definition.Duration <= 0f) return 0f;
+            var travel = sideways ? motion.Sideways(definition, definition.Duration) : motion.Forward(definition, definition.Duration);
+            return Mathf.Abs(travel) / definition.Duration;
+        }
+
         /// <summary>A pregnant (GameObjectPregnant::init): an uber one wears its own skin. Its swarm is made here too.</summary>
         public PregnantBrain SpawnPregnant(Vector3 position, Quaternion rotation, bool uber = false)
         {
@@ -249,7 +263,24 @@ namespace DeadSpace.Gameplay.Enemies
             stasis.Factor = 0.1f;
             stasis.EffectOffset = Vector3.up * 1.1f;
 
+            // It moves as far as each clip's offset node carries it (ActionChasePlayer / ActionStrafe with the anim's
+            // offset): the brain's own fallbacks only where the model has none.
+            if (_pregnantSpeeds == null)
+            {
+                var motion = RootMotion.Find(root, PregnantRig.OffsetNode);
+                _pregnantSpeeds = new[]
+                {
+                    ClipSpeed(motion, animator.Set, PregnantRig.Clips.Walk, sideways: false),
+                    ClipSpeed(motion, animator.Set, PregnantRig.Clips.Run, sideways: false),
+                    ClipSpeed(motion, animator.Set, PregnantRig.Clips.Crawl, sideways: false),
+                    ClipSpeed(motion, animator.Set, PregnantRig.Clips.StrafeLeft, sideways: true),
+                };
+            }
             var brain = enemy.AddComponent<PregnantBrain>();
+            if (_pregnantSpeeds[0] > 0f) brain.WalkSpeed = _pregnantSpeeds[0];
+            if (_pregnantSpeeds[1] > 0f) brain.RunSpeed = _pregnantSpeeds[1];
+            if (_pregnantSpeeds[2] > 0f) brain.CrawlSpeed = _pregnantSpeeds[2];
+            if (_pregnantSpeeds[3] > 0f) brain.StrafeSpeed = _pregnantSpeeds[3];
             // Its belly's swarm is one group, done once the pregnant is dead (SwarmGroup::killPregnant).
             var group = new SwarmGroup();
             necromorph.Died += group.Close;
@@ -397,7 +428,7 @@ namespace DeadSpace.Gameplay.Enemies
             // Teeth first: the uber skin's copy of each material keeps the cut-out (and is no longer named "brute").
             CutOutTeeth(model.Root);
             if (uber) ReplaceTexture(model.Root, BruteRig.Texture, BruteRig.UberTexture);
-            if (DebugSuperTextures) ReplaceTexture(model.Root, uber ? BruteRig.UberTexture : BruteRig.Texture, BruteRig.SuperTexture);
+            if (SuperTextures) ReplaceTexture(model.Root, uber ? BruteRig.UberTexture : BruteRig.Texture, BruteRig.SuperTexture);
             FillCutOuts(model.Root);
 
             var body = enemy.AddComponent<CharacterController>();
@@ -581,7 +612,7 @@ namespace DeadSpace.Gameplay.Enemies
             visual.localRotation = Quaternion.Euler(0, 180, 0);
             var model = _assets.ModelBuilder.Build(root, LurkerRig.ModelFile, visual);
             if (uber) ReplaceTexture(model.Root, LurkerRig.Texture, LurkerRig.UberTexture);
-            if (DebugSuperTextures) ReplaceTexture(model.Root, uber ? LurkerRig.UberTexture : LurkerRig.Texture, LurkerRig.SuperTexture);
+            if (SuperTextures) ReplaceTexture(model.Root, uber ? LurkerRig.UberTexture : LurkerRig.Texture, LurkerRig.SuperTexture);
 
             // It clings to walls and ceilings, so it has no character controller: a sphere a body radius off the
             // surface keeps the player out of it (GameObjectLurker::init).

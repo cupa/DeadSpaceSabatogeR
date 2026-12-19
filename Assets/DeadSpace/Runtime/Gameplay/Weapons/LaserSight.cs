@@ -65,11 +65,14 @@ namespace DeadSpace.Gameplay.Weapons
             var direction = Vector3.Dot(toAim, _weapon.AimDirection) > MinAimDistance ? toAim.normalized : _weapon.AimDirection;
             var range = _weapon.Definition.Range;
 
+            // The line gun's alt fire aims with a single beam, the middle one.
+            var single = _weapon.AltMode && _weapon.Definition.AltModeSingleSight;
+            var middle = _beams.Length / 2;
             for (var i = 0; i < _beams.Length; i++)
             {
                 var beam = _beams[i];
-                beam.enabled = Visible;
-                if (!Visible) continue;
+                beam.enabled = Visible && (!single || i == middle);
+                if (!beam.enabled) continue;
 
                 var origin = _weapon.Sights[i].position;
                 beam.SetPosition(0, origin);

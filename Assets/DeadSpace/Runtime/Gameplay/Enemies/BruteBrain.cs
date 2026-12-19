@@ -141,8 +141,15 @@ namespace DeadSpace.Gameplay.Enemies
             Enter(State.Idle);
         }
 
+        /// <summary>
+        /// An attack's slot (ActionAttack::start). An apparition never asks: GameObjectBrute::initPostSpawn sets the
+        /// flag that skips the request for one spawned as "brute_apparition".
+        /// </summary>
+        private bool TakeSlot(AttackKind kind) => IsApparition || AttackSlots.TryTake(this, kind);
+
         private void OnDestroy()
         {
+            AttackSlots.Free(this);
             ReleaseCutCamera();
             if (_body == null) return;
             _body.Damaged -= OnDamaged;
@@ -322,6 +329,10 @@ namespace DeadSpace.Gameplay.Enemies
             _reacting = _state == State.React ? _reacting + dt : Mathf.Max(0f, _reacting - dt);
             _suppressed -= dt;
             _ambientIn -= dt;
+            // A slot is held only for the swing or spit it was taken for.
+            if (_state == State.Attack) AttackSlots.FreeUnless(this, AttackKind.Melee);
+            else if (_state == State.Spit) AttackSlots.FreeUnless(this, AttackKind.Ranged);
+            else AttackSlots.Free(this);
             // Its idle sound while it waits; hunting, it roars (its chase sound) instead.
             if (_ambientIn <= 0f && _state is State.Idle)
             {
@@ -389,12 +400,18 @@ namespace DeadSpace.Gameplay.Enemies
             var distance = Distance();
             if (distance <= (_crawling ? AttackRange * 0.9f : AttackRange) && OnSameLevel)
             {
-                Enter(State.Attack);
+                if (TakeSlot(AttackKind.Melee)) Enter(State.Attack);
+                // Its turn not come (ActionAttack::start refused a slot): it holds its ground, facing him.
+                else
+                {
+                    ApplyGravity(dt);
+                    FaceTowards(_target.transform.position, dt);
+                }
                 return;
             }
             if (_crawling)
             {
-                if (_spitCooldown <= 0f && distance < SpitRange && CanSee())
+                if (_spitCooldown <= 0f && distance < SpitRange && CanSee() && TakeSlot(AttackKind.Ranged))
                 {
                     Enter(State.Spit);
                     return;
@@ -442,7 +459,12 @@ namespace DeadSpace.Gameplay.Enemies
                 Enter(State.Idle);
                 return;
             }
-            if (!_crawling && Distance() < AttackRange && OnSameLevel) Enter(State.Attack);
+            if (!_crawling && Distance() < AttackRange && OnSameLevel)
+            {
+                if (TakeSlot(AttackKind.Melee)) Enter(State.Attack);
+                // No slot free: it hunts on and swings once its turn comes (UpdateChase).
+                else Enter(State.Chase);
+            }
             else if (!_crawling && CanCharge()) Enter(State.PrepareCharge);
             else Enter(State.Chase);
         }
@@ -700,6 +722,7 @@ namespace DeadSpace.Gameplay.Enemies
 
         private void OnDied()
         {
+            AttackSlots.Free(this);
             _state = State.Dead;
             ReleaseCutCamera();
             if (_stasis != null) _stasis.End();

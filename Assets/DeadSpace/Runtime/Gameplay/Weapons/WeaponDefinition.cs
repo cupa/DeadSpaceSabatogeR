@@ -54,6 +54,12 @@ namespace DeadSpace.Gameplay.Weapons
         /// <summary>Laser sight origins, in order across the sight line.</summary>
         public string[] SightLocators { get; init; }
 
+        /// <summary>
+        /// In alt mode the sight is one beam, from the middle of <see cref="SightLocators"/> (the line gun's mine
+        /// shot: WeaponLineGun::getAltFireQuadOffset draws its aiming quad alone in place of the primary's spread).
+        /// </summary>
+        public bool AltModeSingleSight { get; init; }
+
         /// <summary>Node at the start of the barrel; with the centre sight it gives the barrel direction.</summary>
         public string BarrelStart { get; init; }
 
@@ -231,6 +237,7 @@ namespace DeadSpace.Gameplay.Weapons
             FireAction = "FIRE_LINEGUN_PRIMARY",
             AltFireAction = "FIRE_LINEGUN_SECONDARY",
             SightLocators = new[] { "locator_beam_01", "locator_beam_02", "locator_beam_03" },
+            AltModeSingleSight = true,
             AmmoLocator = "locator_ammo_linegun",
             BarrelStart = "J_linegun_body",
             FireInterval = 2f,

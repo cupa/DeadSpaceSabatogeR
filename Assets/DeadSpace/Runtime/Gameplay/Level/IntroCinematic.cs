@@ -15,7 +15,8 @@ namespace DeadSpace.Gameplay.Level
     /// AC_CINEMATIC1, a minute-long flight past the Sprawl that ends behind Isaac, with the camera riding its
     /// Sprawl_Locator node. Its windows bring the opening titles in and out (TEXT_* / LOGO_*, a second's fade at
     /// each end), pull the clip planes in as the camera arrives and set the fog ("fog_near:a:b", "fog_far:a:b",
-    /// overriding the level's until the end); Isaac walks on the spot (AC_CINEMATIC1_LOOP)
+    /// overriding the level's until the end: only the level is fogged, not the flight's own model, whose planet,
+    /// nebula and stars lie kilometres out); Isaac walks on the spot (AC_CINEMATIC1_LOOP)
     /// until the clip's player_walk_to_idle event, then stops (AC_CINEMATIC1_WALK_TO_IDLE). When he has, the
     /// cinematic's end triggers fire and play begins.
     /// </summary>
@@ -43,6 +44,7 @@ namespace DeadSpace.Gameplay.Level
         private PlayerController _player;
         private LevelTriggers _triggers;
         private GameObject _model;
+        private readonly Dictionary<Material, Material> _unfogged = new();
         private float _time;
         private bool _walking, _done;
 
@@ -80,10 +82,11 @@ namespace DeadSpace.Gameplay.Level
             }
             if (cinematic._camera == null)
             {
-                Destroy(cinematic._model);
+                cinematic.DestroyModel();
                 Destroy(cinematic);
                 return null;
             }
+            cinematic.KeepOutOfFog();
             cinematic._clip = clip;
             cinematic._triggers = triggers;
             cinematic._player = player;
@@ -135,6 +138,41 @@ namespace DeadSpace.Gameplay.Level
         private void OnPlayerSequenceEnded(string clip)
         {
             if (clip == PlayerWalkToIdle) Finish();
+        }
+
+        /// <summary>
+        /// The flight's model on materials of its own that the world fog doesn't reach. The fog windows (complete at
+        /// 500 m to 1 km out) are for the level, which comes out of the black as the camera arrives; on this model
+        /// they left the planet, nebula and starfield black and only the nearest rocks showing.
+        /// </summary>
+        private void KeepOutOfFog()
+        {
+            var fogAmount = Shader.PropertyToID("_FogAmount");
+            foreach (var renderer in _model.GetComponentsInChildren<Renderer>(true))
+            {
+                var materials = renderer.sharedMaterials;
+                for (var i = 0; i < materials.Length; i++)
+                {
+                    var source = materials[i];
+                    if (source == null || !source.HasProperty(fogAmount)) continue;
+                    if (!_unfogged.TryGetValue(source, out var copy))
+                    {
+                        copy = new Material(source) { name = source.name + " (no fog)" };
+                        copy.SetFloat(fogAmount, 0f);
+                        _unfogged[source] = copy;
+                    }
+                    materials[i] = copy;
+                }
+                renderer.sharedMaterials = materials;
+            }
+        }
+
+        private void DestroyModel()
+        {
+            if (_model != null) Destroy(_model);
+            _model = null;
+            foreach (var material in _unfogged.Values) Destroy(material);
+            _unfogged.Clear();
         }
 
         private void Pose()
@@ -208,7 +246,7 @@ namespace DeadSpace.Gameplay.Level
             // State 3 clears the cinematic's overrides.
             WorldFog.Clear();
             foreach (var title in _titles.Keys.ToArray()) TitleChanged?.Invoke(title, 0f);
-            Destroy(_model);
+            DestroyModel();
             _triggers?.Fire(TriggerKind.End);
             Finished?.Invoke();
         }
@@ -216,6 +254,7 @@ namespace DeadSpace.Gameplay.Level
         private void OnDestroy()
         {
             if (_player != null) _player.SequenceEnded -= OnPlayerSequenceEnded;
+            DestroyModel();
         }
     }
 }

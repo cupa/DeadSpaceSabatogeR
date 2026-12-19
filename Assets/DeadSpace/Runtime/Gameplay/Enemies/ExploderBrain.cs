@@ -10,7 +10,7 @@ namespace DeadSpace.Gameplay.Enemies
 {
     /// <summary>
     /// The exploder (GameObjectExploder, ai::ActionDecideExploder). It lumbers after Isaac carrying a sack of
-    /// explosive on its left arm; in reach (2 m, Tweaks 0x6a4) it slams the sack down and goes up with it
+    /// explosive on its left arm; in reach (2 m, Tweaks 0x6a4) it slams the sack down, going up with it if it lands
     /// (ActionAttackExploder). A hit on the sack sets it off wherever it stands, hurting whatever is near, other
     /// necromorphs included. Without the sack it swings its other arms (ATTACK_NON_EXPLODING_ARM for 50, or 40% of the
     /// time the gimp arm for 20; 75 and 30 for an uber, 0x6b0-0x6d0). Losing its one leg brings it down to crawl.
@@ -92,6 +92,7 @@ namespace DeadSpace.Gameplay.Enemies
 
         private void OnDestroy()
         {
+            AttackSlots.Free(this);
             if (_body == null) return;
             _body.Damaged -= OnDamaged;
             _body.Severed -= OnSevered;
@@ -136,6 +137,7 @@ namespace DeadSpace.Gameplay.Enemies
             var dt = Time.deltaTime * timeScale;
             _reactionCooldown -= dt;
             UpdateAmbient(dt);
+            if (_state != State.Attack) AttackSlots.Free(this);
 
             switch (_state)
             {
@@ -149,7 +151,17 @@ namespace DeadSpace.Gameplay.Enemies
                         Enter(State.Idle);
                         break;
                     }
-                    if (Distance() <= (_crawling ? CrawlAttackRange : AttackRange) && OnSameLevel) Enter(State.Attack);
+                    if (Distance() <= (_crawling ? CrawlAttackRange : AttackRange) && OnSameLevel)
+                    {
+                        // Its slam is an attack (ActionAttackExploder, melee slot): with no slot free it holds its
+                        // ground facing Isaac until its turn comes.
+                        if (AttackSlots.TryTake(this)) Enter(State.Attack);
+                        else
+                        {
+                            ApplyGravity(dt);
+                            FaceTowards(_target.transform.position, dt);
+                        }
+                    }
                     else MoveTowards(_target.transform.position, dt);
                     break;
                 case State.Attack:
@@ -205,16 +217,17 @@ namespace DeadSpace.Gameplay.Enemies
         private void LandAttack()
         {
             _attackLanded = true;
-            if (_sackAttack)
-            {
-                // The sack comes down on him: it goes off whether or not he is still there.
-                Explode();
-                return;
-            }
             if (!TargetAlive) return;
             var toTarget = _target.transform.position - transform.position;
             toTarget.y = 0f;
             if (toTarget.magnitude > AttackRange + 0.4f || Vector3.Angle(transform.forward, toTarget) > AttackArcDegrees) return;
+            // ActionAttackExploder::onDealDamageTriggerSuccessful: the sack goes off only when the swing's attack
+            // zone meets Isaac (ActionAttack::dealDamageWithAttackZones); a miss leaves it in the exploder's hand.
+            if (_sackAttack)
+            {
+                Explode();
+                return;
+            }
             var direction = toTarget.normalized;
             _target.TakeHit(new HitInfo(_attackDamage, _target.transform.position + Vector3.up * 1.2f, -direction, direction, null, Vector3.zero));
         }
@@ -296,6 +309,7 @@ namespace DeadSpace.Gameplay.Enemies
 
         private void OnDied()
         {
+            AttackSlots.Free(this);
             // A dead exploder's sack still goes off when shot (DismembermentComponent::onHit), not by stasis.
             if (HasSack)
             {

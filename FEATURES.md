@@ -20,6 +20,8 @@ A PC, Mac and Steam Deck runtime for the 2011 mobile *Dead Space*. You bring you
 - Upscalers: DLSS, FSR 2, STP and FSR 1, plus an Auto setting, each with quality modes. FSR 1 has a sharpness slider.
 - Render scale and MSAA.
 - Texture upscaling at 2x or 4x, with an HD textures toggle alongside it.
+- Super enemy skins (Graphics, under HD textures): brutes and lurkers can wear the "super" skins that ship unused with the iPad HD art. Off by default.
+- Language option (Gameplay): the game's own text in English, German, Spanish, French, Italian, Japanese, Korean or Simplified Chinese, whichever the loaded game data has. Japanese, Korean and Chinese use the game's Unicode fonts from the APK, or the system's CJK fonts with only the iPad release (its Japanese text is blank, so Japanese needs the APK).
 - Texture overrides: drop PNG or JPG replacements into a folder, and export the originals to start from.
 - Field of view from 50 to 90 (the original is fixed at 60).
 - Optional effects: bloom, ambient occlusion, motion blur, film grain, vignette and chromatic aberration.

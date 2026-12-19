@@ -100,6 +100,15 @@ namespace DeadSpace.Gameplay.Camera
         /// <summary>He is running (GameObjectPlayable::setRunning).</summary>
         public bool IsRunning { get; set; }
 
+        /// <summary>
+        /// How far the gun has moved from its rest in the held pose (world space), set by the player while aiming:
+        /// the original's aim camera rides the gun, so a shot's kick moves the view (see PlayerController).
+        /// </summary>
+        public Vector3 GunOffset { get; set; }
+
+        /// <summary>The aim view kicks with the gun (Accessibility; on by default, as in the original).</summary>
+        public static bool GunKick = true;
+
         private const float DementiaRunFov = 140f;
         private const float DementiaWidenRate = 10f, DementiaNarrowRate = 40f;   // Tweaks 0x248, 0x24c
         // GameObjectPlayable::setRunning: running opens the view to 60 degrees (Tweaks 0x238) at 13.3 a second (0x23c);
@@ -416,7 +425,7 @@ namespace DeadSpace.Gameplay.Camera
             _camera.fieldOfView = Mathf.Lerp(_exploreFov, aim.fieldOfView, t) * FieldOfViewScale;
 
             var rotation = _frame * Quaternion.Euler(_pitch, _yaw, 0);
-            var pivot = _target.position + _frameUp * height;
+            var pivot = _target.position + _frameUp * height + GunOffset * t;
             var shoulderPoint = pivot + YawRotation * Vector3.right * shoulder;
             var desired = shoulderPoint - rotation * Vector3.forward * distance;
 

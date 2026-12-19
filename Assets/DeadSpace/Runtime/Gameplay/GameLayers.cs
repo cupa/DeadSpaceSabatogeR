@@ -34,6 +34,12 @@ namespace DeadSpace.Gameplay
         /// <summary>What blocks an enemy's line of sight and straight-line movement: the world only.</summary>
         public static int EnemyObstacleMask => Without(Player, EnemyMovement, EnemyHitbox);
 
+        /// <summary>
+        /// What a dropped item can come to rest on: the world only. Severed limbs fall and roll away, so an item
+        /// stopped on one (a ceiling lurker's, dropped with its loot) was left hanging in the air.
+        /// </summary>
+        public static int PickupFloorMask => Without(Player, EnemyMovement, EnemyHitbox, SeveredLimb);
+
         /// <summary>Hitboxes are for queries only: they must not push or block any body, including their owner's.</summary>
         public static void ConfigureCollisions()
         {

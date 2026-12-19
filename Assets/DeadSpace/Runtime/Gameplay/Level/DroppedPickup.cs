@@ -38,7 +38,7 @@ namespace DeadSpace.Gameplay.Level
             var from = transform.position;
             var step = _velocity * dt;
             if (step.sqrMagnitude > 0f && Physics.Raycast(from, step.normalized, out var hit, step.magnitude + Radius,
-                    GameLayers.EnemyObstacleMask, QueryTriggerInteraction.Ignore))
+                    GameLayers.PickupFloorMask, QueryTriggerInteraction.Ignore))
             {
                 if (!weightless && hit.normal.y > 0.5f)
                 {
@@ -58,7 +58,7 @@ namespace DeadSpace.Gameplay.Level
                 return;
             }
             if (_time > MaxFallSeconds) Settle(Physics.Raycast(transform.position, Vector3.down, out hit, 10f,
-                GameLayers.EnemyObstacleMask, QueryTriggerInteraction.Ignore) ? hit.point : transform.position);
+                GameLayers.PickupFloorMask, QueryTriggerInteraction.Ignore) ? hit.point : transform.position);
         }
 
         private void Settle(Vector3 point)

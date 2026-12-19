@@ -26,6 +26,8 @@ namespace DeadSpace.App
         private bool _uiOverrides;
         private bool _reloading;
         private bool _skipSplashes;
+        // The language the text and menus were built in (a change takes effect as the textures settings do).
+        private string _loadedLanguage = "en-us";
 
         /// <summary>What to do once the data is loaded again instead of going to the main menu (a level resumed).</summary>
         private System.Func<IEnumerator> _resumeAfterReload;
@@ -48,6 +50,7 @@ namespace DeadSpace.App
         {
             var s = _settings ?? GameSettings.Load();
             var hdWanted = s.IpadHdArt && _locatorHasHd();
+            if (_assets != null && _assets.HasLocale(s.Language ?? "en-us") && (s.Language ?? "en-us") != _loadedLanguage) return true;
             return s.TextureQuality != _loadedTextureQuality || hdWanted != _loadedHd || s.TextureOverrides != _loadedOverrides
                    || (s.TextureUpscale > 1) != _uiUpscaled || s.TextureOverrides != _uiOverrides;
         }

@@ -98,7 +98,56 @@ namespace DeadSpace.Gameplay.Player
 
         private const string HideWeaponWindow = "hide_weapon";
 
-        private void LateUpdate() => UpdateWeaponHidden();
+        private void LateUpdate()
+        {
+            UpdateWeaponHidden();
+            UpdateGunCamera(Time.deltaTime);
+        }
+
+        // The aim camera rides the gun (CameraSourceWeapon / Weapon::getCameraVectors): it is placed from the gun
+        // model's "<weapon>_offsetgroup" node, a group the gun hangs from, and the aim direction, so when a shot's
+        // clip kicks Isaac's hand the view kicks with it. The port's aim framing stays as it is; the camera is moved
+        // by how far that node has gone since the shot began. Outside a shot the kick only eases back to nothing, so
+        // a change of pose (raising the gun, aiming up or down, a reload) never moves the view.
+        private const string GunCameraSuffix = "_offsetgroup";
+        private const float GunCameraSettleRate = 12f;
+        private Weapon _gunCameraWeapon;
+        private Transform _gunCameraNode;
+        private Vector3 _gunCameraRest;
+        private Vector3 _gunCameraKick;
+        private bool _gunCameraFiring;
+
+        private void UpdateGunCamera(float dt)
+        {
+            if (_camera == null) return;
+            if (_weapon != _gunCameraWeapon)
+            {
+                _gunCameraWeapon = _weapon;
+                _gunCameraNode = null;
+                _gunCameraKick = Vector3.zero;
+                _gunCameraFiring = false;
+                if (_weapon != null)
+                    foreach (var t in _weapon.GetComponentsInChildren<Transform>(true))
+                        if (t.name.EndsWith(GunCameraSuffix, System.StringComparison.Ordinal)) { _gunCameraNode = t; break; }
+            }
+            if (_gunCameraNode == null || !IsAiming || !_gunCameraNode.gameObject.activeInHierarchy)
+            {
+                _gunCameraKick = Vector3.zero;
+                _gunCameraFiring = false;
+                _camera.GunOffset = Vector3.zero;
+                return;
+            }
+            var local = transform.InverseTransformPoint(_gunCameraNode.position);
+            var firing = _action == UpperBodyAction.Fire;
+            // Each shot measures from where the gun was as it began (a shot fired into another's kick carries on
+            // from the kick still showing).
+            if (firing && !_gunCameraFiring) _gunCameraRest = local - _gunCameraKick;
+            _gunCameraFiring = firing;
+            _gunCameraKick = firing
+                ? local - _gunCameraRest
+                : Vector3.Lerp(_gunCameraKick, Vector3.zero, 1f - Mathf.Exp(-GunCameraSettleRate * dt));
+            _camera.GunOffset = ThirdPersonCamera.GunKick ? transform.TransformVector(_gunCameraKick) : Vector3.zero;
+        }
 
         /// <summary>The stomp landed (the animation's "stomp" trigger): what is underfoot gets crushed.</summary>
         public event System.Action Stomped;
@@ -712,8 +761,20 @@ namespace DeadSpace.Gameplay.Player
             _weapon.AimDirection = view.forward;
             // His body bends towards the crosshair past any door on the move: a slamming door's panels crossing
             // the line every slam jumped the target near and far, and his head and arms bobbed with it.
-            _aimPitch.LookTarget = view.position + view.forward * Mathf.Max(BodyAimDistance(view, range), MinBodyAimDistance);
+            // Nor does it snap as the crosshair crosses an edge: the nearest hit jumping from rock a few metres off to
+            // open space far beyond moved the bend several degrees in a frame, and over the mines' broken rock his
+            // whole rig shook as the view swept. The distance glides there instead (on a log scale, so near and far
+            // changes take as long).
+            var bodyDistance = Mathf.Max(BodyAimDistance(view, range), MinBodyAimDistance);
+            if (!_aimPitch.Active || _bodyAimDistance <= 0f) _bodyAimDistance = bodyDistance;
+            else
+                _bodyAimDistance = Mathf.Exp(Mathf.Lerp(Mathf.Log(_bodyAimDistance), Mathf.Log(bodyDistance),
+                    1f - Mathf.Exp(-BodyAimSettleRate * Time.deltaTime)));
+            _aimPitch.LookTarget = view.position + view.forward * _bodyAimDistance;
         }
+
+        private const float BodyAimSettleRate = 10f;
+        private float _bodyAimDistance;
 
         private readonly RaycastHit[] _aimHits = new RaycastHit[16];
 

@@ -61,6 +61,22 @@ namespace DeadSpace.App
         /// <summary>Accessibility > Run zoom-out: running widens the view, as in the original (on by default).</summary>
         public bool RunZoomOut { get; set; } = true;
 
+        /// <summary>Accessibility > Aim kick: the aim view moves with the gun when it fires, as in the original (on by default).</summary>
+        public bool AimKick { get; set; } = true;
+
+        /// <summary>
+        /// Graphics > Super enemy skins: brutes and lurkers wear the "super" skins that ship unused with the iPad's
+        /// HD art (nothing in the original's code or models names them: cut content). Off by default; only with the
+        /// iPad release's HD art.
+        /// </summary>
+        public bool SuperEnemySkins { get; set; }
+
+        /// <summary>
+        /// Gameplay > Language: the game's own text in one of the languages it ships with (StringTable.Locales;
+        /// the original's Settings::getLanguage). The port's own option names stay in English.
+        /// </summary>
+        public string Language { get; set; } = "en-us";
+
         /// <summary>Accessibility > Stick layout (a pad's sticks): 0 default, 1 southpaw, 2 legacy, 3 legacy southpaw.</summary>
         public int StickLayout { get; set; }
 
@@ -164,6 +180,9 @@ namespace DeadSpace.App
                 TouchSwapped = PlayerPrefs.GetInt(Prefix + "TouchSwapped", 0) != 0,
                 ShoulderMode = PlayerPrefs.GetInt(Prefix + "ShoulderMode", 0),
                 RunZoomOut = PlayerPrefs.GetInt(Prefix + "RunZoomOut2", 1) != 0,
+                AimKick = PlayerPrefs.GetInt(Prefix + "AimKick", 1) != 0,
+                SuperEnemySkins = PlayerPrefs.GetInt(Prefix + "SuperEnemySkins", 0) != 0,
+                Language = PlayerPrefs.GetString(Prefix + "Language", "en-us"),
                 StickLayout = PlayerPrefs.GetInt(Prefix + "StickLayout", 0),
                 SwapTriggers = PlayerPrefs.GetInt(Prefix + "SwapTriggers", 0) != 0,
                 MirrorMenus = PlayerPrefs.GetInt(Prefix + "MirrorMenus", 0) != 0,
@@ -224,6 +243,9 @@ namespace DeadSpace.App
             PlayerPrefs.SetInt(Prefix + "TouchSwapped", TouchSwapped ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "ShoulderMode", ShoulderMode);
             PlayerPrefs.SetInt(Prefix + "RunZoomOut2", RunZoomOut ? 1 : 0);
+            PlayerPrefs.SetInt(Prefix + "AimKick", AimKick ? 1 : 0);
+            PlayerPrefs.SetInt(Prefix + "SuperEnemySkins", SuperEnemySkins ? 1 : 0);
+            PlayerPrefs.SetString(Prefix + "Language", Language ?? "en-us");
             PlayerPrefs.SetInt(Prefix + "StickLayout", StickLayout);
             PlayerPrefs.SetInt(Prefix + "SwapTriggers", SwapTriggers ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "MirrorMenus", MirrorMenus ? 1 : 0);

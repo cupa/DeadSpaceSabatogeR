@@ -5,7 +5,7 @@ namespace DeadSpace.UI
 {
     /// <summary>
     /// Text the port needs that the original never had (PC prompts). Looked up before the game's string table.
-    /// English only for now; a language option would add the other locales here.
+    /// Written in English; <see cref="PortText"/> gives them in the game's other languages.
     /// </summary>
     public static class PortStrings
     {
@@ -47,7 +47,12 @@ namespace DeadSpace.UI
             ["BTN_GAME_FILES"] = "Game Files",
         };
 
-        public static bool TryGet(string id, out string text) => English.TryGetValue(id ?? string.Empty, out text);
+        public static bool TryGet(string id, out string text)
+        {
+            if (!English.TryGetValue(id ?? string.Empty, out text)) return false;
+            text = PortText.T(text);
+            return true;
+        }
 
         /// <summary>
         /// The game's own text that one release lacks (the iPad release has no exit question: iOS apps had no exit
@@ -58,6 +63,11 @@ namespace DeadSpace.UI
             ["EXIT_CONFIRMATION_POPUP"] = "Are you sure you want to exit?",
         };
 
-        public static bool TryGetMissing(string id, out string text) => Missing.TryGetValue(id ?? string.Empty, out text);
+        public static bool TryGetMissing(string id, out string text)
+        {
+            if (!Missing.TryGetValue(id ?? string.Empty, out text)) return false;
+            text = PortText.T(text);
+            return true;
+        }
     }
 }

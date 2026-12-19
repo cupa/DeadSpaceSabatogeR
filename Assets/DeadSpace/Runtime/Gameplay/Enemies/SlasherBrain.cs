@@ -34,7 +34,64 @@ namespace DeadSpace.Gameplay.Enemies
         [SerializeField] private float fallOutDepth = 50f;
         [SerializeField] private Vector2 ambientInterval = new(4f, 9f);
 
-        private enum State { Idle, Chase, Attack, React, Scurry, Spawn, IntoVent, PlayDead, Grapple, Dead }
+        private enum State { Idle, Chase, Attack, React, Scurry, Spawn, IntoVent, PlayDead, Grapple, Strafe, Rage, RagePause, Retreat, Wait, Dead }
+
+        // ---- backing off (ActionDecideSlasher::startRetreat, ai::ActionRetreatSlasher / ActionRetreat) ----
+        // The other half of onEndAttack: it backs off, 80% of the time the slasher's own way (into COMBAT_RETREAT,
+        // then COMBAT_IDLE for 2-4 s, Tweaks 0x4e8 / 0x4ec, then back to standing), else just the backward hop.
+        // The hop lasts 700 ms (0x4e0), backing straight away at 3 m/s (0x4e4) while it turns to face Isaac (0x458).
+        private const float SlasherRetreatChance = 0.8f;
+        private const float RetreatTime = 0.7f;
+        private const float RetreatSpeed = 3f;
+        private const float CombatIdleMin = 2f, CombatIdleMax = 4f;
+        private enum RetreatPhase { Into, Back, Stand, ToIdle }
+        private RetreatPhase _retreatPhase;
+        private bool _retreatStands;
+        private float _retreatLeft;
+
+        // ---- waiting its turn (ActionDecideSlasher::resume with canAttack false) ----
+        // Both attack slots taken: in sight of Isaac it sidesteps for a second; out of sight it idles, and (startIdle's
+        // variation) 85% of the time (0x4f4) instead sidesteps (15%, 0x4f8) or backs off. Down on one leg it only
+        // idles, 1.5 s (0x4a4).
+        private const float WaitStrafeTime = 1f;
+        private const float IdleVariationChance = 0.85f, IdleStrafeChance = 0.15f;
+        private const float WaitIdleTime = 1f, CrawlWaitIdleTime = 1.5f;
+        private float _waitLeft;
+        // Port choice: how far beyond its reach a slasher stops to wait when the slots are full.
+        private const float WaitTurnMargin = 1f;
+
+        // ---- sidesteps (ActionDecideSlasher::startStrafe, ai::ActionStrafe) ----
+        // After a swing it sidesteps half the time (onEndAttack, 0.5) for 2 s, either way at even odds, turning to keep
+        // Isaac in front. Close to him it takes one wide combat step (STRAFE_*_COMBAT, to the clip's end) instead of
+        // the looping strafe. Never on one leg.
+        private const float StrafeAfterAttackChance = 0.5f;
+        private const float StrafeAfterAttackTime = 2f;
+        // Within this it takes the combat step. The original's range comes from a tweak whose value the decompiler
+        // lost (aiInRange with a float argument); 4 m is the slasher block's nearby range (Tweaks 0x454).
+        private const float StrafeCombatRange = 4f;
+        private bool _strafeLeft;
+        private bool _strafeOnce;
+        private float _strafeTimeLeft;
+
+        // ---- headless rage (ai::ActionHeadlessRage) ----
+        // Its head gone but both legs under it, it lashes about blind: HEADLESS_RAGE_INTRO rooted to the spot, then
+        // HEADLESS_RAGE_LOOP stumbling the loop's own way (its offset node, ~1.4 m/s), turning towards a new random
+        // heading each lap (Tweaks 0x45c, 1 rad/s). A swipe that connects does 7.5 (15 uber; 0x4c0 / 0x4b8), then it
+        // stands in COMBAT_IDLE for 2 s (0x4fc) before raging again.
+        private const float RageDamage = 7.5f, UberRageDamage = 15f;
+        private const float RageTurnSpeed = 57.3f;
+        private const float RagePauseTime = 2f;
+        // Without its offset node the loop walks this fast (measured from the model).
+        private const float RageFallbackSpeed = 1.42f;
+        private Vector3 _rageHeading;
+        private float _rageClipTime;
+        private float _ragePauseLeft;
+        private bool _rageWasInWindow;
+        // A rage swipe's arc when its trigger gives none: the ordinary swing's 140 degrees.
+        private const float RageSwipeArc = 140f;
+        // A headless slasher refused a slot stands 5 s before raging again: the decision has no answer for a refused
+        // rage, so the engine's fallback action (ai::ActionBroken) holds it for its fixed 5000 ms.
+        private const float RageSlotRetry = 5f;
 
         // ActionGrappleSlasher: lunge in, hold Isaac (he drives the struggle pose), then its arm is cut off or it
         // finishes him.
@@ -259,6 +316,7 @@ namespace DeadSpace.Gameplay.Enemies
 
         private void OnDestroy()
         {
+            AttackSlots.Free(this);
             if (_animator != null) _animator.Triggered -= OnAnimationTrigger;
             if (_state == State.Grapple && _playerGrapple != null) _playerGrapple.Release(this);
             if (_body == null) return;
@@ -284,6 +342,10 @@ namespace DeadSpace.Gameplay.Enemies
             _body.Slashable = !_crawling && _state != State.PlayDead;
             _reactionCooldown -= dt;
             UpdateAmbient(dt);
+            // Knocked out of a swing some other way (a limb cut off mid-attack) it lets go of its slot too.
+            if (_state is State.Attack or State.Rage) AttackSlots.FreeUnless(this, AttackKind.Melee);
+            else if (_state == State.Grapple) AttackSlots.FreeUnless(this, AttackKind.Grapple);
+            else AttackSlots.Free(this);
 
             switch (_state)
             {
@@ -305,9 +367,26 @@ namespace DeadSpace.Gameplay.Enemies
                     }
                     if (DistanceToTarget() <= (_crawling ? crawlAttackRange : attackRange) && TargetOnSameLevel && CanAttack)
                     {
-                        if (!(Random.value < GrappleChance && TryGrapple(fromPlayDead: false))) Enter(State.Attack);
+                        if (Random.value < GrappleChance && TryGrapple(fromPlayDead: false)) break;
+                        if (AttackSlots.TryTake(this)) Enter(State.Attack);
+                        else WaitTurn();
                     }
+                    // Nearly there with both slots taken, the swingers in its way: it waits its turn rather than
+                    // run on the spot behind them.
+                    else if (DistanceToTarget() <= (_crawling ? crawlAttackRange : attackRange) + WaitTurnMargin &&
+                             TargetOnSameLevel && !AttackSlots.Available(this)) WaitTurn();
                     else Chase(dt);
+                    break;
+
+                case State.Retreat:
+                    UpdateRetreat(dt);
+                    break;
+
+                case State.Wait:
+                    ApplyGravity(dt);
+                    if (TargetAlive) FaceTowards(_target.transform.position, dt);
+                    _waitLeft -= dt;
+                    if (_waitLeft <= 0f) Enter(TargetAlive ? State.Chase : State.Idle);
                     break;
 
                 case State.Grapple:
@@ -318,12 +397,26 @@ namespace DeadSpace.Gameplay.Enemies
                     ApplyGravity(dt);
                     FaceTowards(_target.transform.position, dt);
                     if (!_attackLanded && InDamageWindow()) TryLandAttack();
-                    if (_animator.IsFinished) Enter(State.Chase);
+                    if (_animator.IsFinished) AfterAttack();
                     break;
 
                 case State.React:
                     ApplyGravity(dt);
                     if (_animator.IsFinished) Enter(State.Chase);
+                    break;
+
+                case State.Strafe:
+                    UpdateStrafe(dt);
+                    break;
+
+                case State.Rage:
+                    UpdateRage(dt);
+                    break;
+
+                case State.RagePause:
+                    ApplyGravity(dt);
+                    _ragePauseLeft -= dt;
+                    if (_ragePauseLeft <= 0f) Enter(State.Rage);
                     break;
 
                 case State.Scurry:
@@ -412,7 +505,13 @@ namespace DeadSpace.Gameplay.Enemies
             var clip = fromPlayDead ? SlasherRig.Clips.PlayDeadAttack : SlasherRig.Clips.IntoGrapple;
             var index = _animator.Set.IndexOf(clip);
             var duration = index >= 0 ? Mathf.Max(0.1f, _animator.Set.LengthOf(index)) : 0.5f;
-            if (!_playerGrapple.TryStart(this, _playerControl.CanBeGrappled, duration)) return false;
+            // The grapple slot (EnemyManager slot 1): refused while two attacks are going or another holds him.
+            if (!AttackSlots.TryTake(this, AttackKind.Grapple)) return false;
+            if (!_playerGrapple.TryStart(this, _playerControl.CanBeGrappled, duration))
+            {
+                AttackSlots.Free(this);
+                return false;
+            }
 
             _grappleFromPlayDead = fromPlayDead;
             _noticedTarget = true;
@@ -499,6 +598,11 @@ namespace DeadSpace.Gameplay.Enemies
 
         private void OnAnimationTrigger(string id)
         {
+            if (_state == State.Rage && id.StartsWith(SlasherRig.DamageTrigger, System.StringComparison.Ordinal))
+            {
+                OnRageSwipe(id);
+                return;
+            }
             if (_state != State.Grapple) return;
             if (id == SlasherRig.GrappleAmputateTrigger && !_body.IsSevered(BodyZone.ArmLeft))
             {
@@ -547,12 +651,53 @@ namespace DeadSpace.Gameplay.Enemies
             return stuck;
         }
 
+        /// <summary>Headless on both legs: every decision it makes is to rage (ActionDecideSlasher's isMissingHead checks).</summary>
+        private bool Headless => _body.IsSevered(BodyZone.Head) && !_crawling;
+
         private void Enter(State state)
         {
+            // Whatever it would do next, a headless slasher on its feet rages instead.
+            if (Headless && state is State.Idle or State.Chase or State.Attack or State.Strafe or State.Retreat or State.Wait) state = State.Rage;
+            // Its swing over (or cut short), the attack slot goes back for the next necromorph.
+            if (_state is State.Attack or State.Rage && state is not (State.Attack or State.Rage)) AttackSlots.Free(this);
+            // Raging is an attack too: with no slot free it stands a moment and tries again.
+            if (state == State.Rage && !AttackSlots.TryTake(this))
+            {
+                _state = State.RagePause;
+                _ragePauseLeft = RageSlotRetry;
+                _animator.Play(SlasherRig.Clips.CombatIdle, 0.15f);
+                return;
+            }
             _state = state;
             _rootTravelled = 0f;
             switch (state)
             {
+                case State.Retreat:
+                    _retreatPhase = RetreatPhase.Into;
+                    if (!_retreatStands || !_animator.Play(SlasherRig.Clips.IdleToCombatRetreat, 0.1f, restart: true))
+                        BeginRetreatHop();
+                    break;
+                case State.Wait:
+                    _animator.Play(_crawling ? SlasherRig.Clips.CrawlIdle : SlasherRig.Clips.Idle, 0.2f);
+                    break;
+                case State.Strafe:
+                    _strafeLeft = Random.value < 0.5f;
+                    _strafeOnce = TargetAlive && DistanceToTarget() <= StrafeCombatRange &&
+                                  _animator.Set.IndexOf(SlasherRig.Clips.StrafeLeftCombat) >= 0;
+                    _animator.Play(_strafeOnce
+                        ? _strafeLeft ? SlasherRig.Clips.StrafeLeftCombat : SlasherRig.Clips.StrafeRightCombat
+                        : _strafeLeft ? SlasherRig.Clips.StrafeLeft : SlasherRig.Clips.StrafeRight, 0.15f, restart: true);
+                    break;
+                case State.Rage:
+                    _animator.Play(SlasherRig.Clips.HeadlessRageIntro, 0.1f, restart: true);
+                    _rageHeading = transform.forward;
+                    _rageClipTime = 0f;
+                    _rageWasInWindow = false;
+                    break;
+                case State.RagePause:
+                    _ragePauseLeft = RagePauseTime;
+                    _animator.Play(SlasherRig.Clips.CombatIdle, 0.15f);
+                    break;
                 case State.Idle:
                     _animator.Play(_crawling ? SlasherRig.Clips.CrawlIdle : SlasherRig.Clips.Idle, 0.2f);
                     break;
@@ -608,6 +753,197 @@ namespace DeadSpace.Gameplay.Enemies
             return Mathf.Max(0f, step) / dt * ScurryRootMotionScale;
         }
 
+        /// <summary>
+        /// ActionDecideSlasher::onEndAttack: half the time it sidesteps for 2 s, else it backs off. On one leg it can
+        /// do neither and comes on again.
+        /// </summary>
+        private void AfterAttack()
+        {
+            if (_crawling || !TargetAlive)
+            {
+                Enter(TargetAlive ? State.Chase : State.Idle);
+                return;
+            }
+            if (Random.value < StrafeAfterAttackChance) StartStrafe(StrafeAfterAttackTime);
+            else StartRetreat(Random.value < SlasherRetreatChance);
+        }
+
+        private void StartStrafe(float seconds)
+        {
+            _strafeTimeLeft = seconds;
+            Enter(State.Strafe);
+        }
+
+        /// <summary>startRetreat: the slasher's own retreat stands its ground a while afterwards; the plain one doesn't.</summary>
+        private void StartRetreat(bool stand)
+        {
+            _retreatStands = stand;
+            Enter(State.Retreat);
+        }
+
+        /// <summary>
+        /// In reach but both attack slots are taken (canAttack false in ActionDecideSlasher::resume): in sight it
+        /// sidesteps, out of sight it idles or (startIdle's variation) sidesteps or backs off.
+        /// </summary>
+        private void WaitTurn()
+        {
+            if (_crawling)
+            {
+                _waitLeft = CrawlWaitIdleTime;
+                Enter(State.Wait);
+                return;
+            }
+            if (CanSee(_target.transform.position))
+            {
+                StartStrafe(WaitStrafeTime);
+                return;
+            }
+            if (Random.value < IdleVariationChance)
+            {
+                if (Random.value < IdleStrafeChance) StartStrafe(WaitStrafeTime);
+                else StartRetreat(stand: true);
+                return;
+            }
+            _waitLeft = WaitIdleTime;
+            Enter(State.Wait);
+        }
+
+        private void BeginRetreatHop()
+        {
+            _retreatPhase = RetreatPhase.Back;
+            _retreatLeft = RetreatTime;
+            _animator.Play(SlasherRig.Clips.CombatRetreat, 0.1f, restart: true);
+        }
+
+        /// <summary>
+        /// ActionRetreatSlasher::update / onAnimEnd: into the retreat, the backward hop facing Isaac, then (the slasher's
+        /// own retreat) COMBAT_IDLE for its while and COMBAT_IDLE_TO_STANDING_IDLE, then back to deciding.
+        /// </summary>
+        private void UpdateRetreat(float dt)
+        {
+            switch (_retreatPhase)
+            {
+                case RetreatPhase.Into:
+                    ApplyGravity(dt);
+                    if (TargetAlive) FaceTowards(_target.transform.position, dt);
+                    if (_animator.IsFinished) BeginRetreatHop();
+                    break;
+                case RetreatPhase.Back:
+                    if (TargetAlive) FaceTowards(_target.transform.position, dt);
+                    _retreatLeft -= dt;
+                    var away = TargetAlive ? transform.position - _target.transform.position : -transform.forward;
+                    away.y = 0f;
+                    away = away.sqrMagnitude > 1e-4f ? away.normalized : -transform.forward;
+                    _verticalSpeed = _controller.isGrounded ? -1f : _verticalSpeed - gravity * dt;
+                    _controller.Move((away * RetreatSpeed + Vector3.up * _verticalSpeed) * dt);
+                    if (_retreatLeft > 0f) break;
+                    if (!_retreatStands)
+                    {
+                        Enter(TargetAlive ? State.Chase : State.Idle);
+                        break;
+                    }
+                    _retreatPhase = RetreatPhase.Stand;
+                    _retreatLeft = Random.Range(CombatIdleMin, CombatIdleMax);
+                    _animator.Play(SlasherRig.Clips.CombatIdle, 0.15f);
+                    break;
+                case RetreatPhase.Stand:
+                    ApplyGravity(dt);
+                    _retreatLeft -= dt;
+                    if (_retreatLeft > 0f) break;
+                    _retreatPhase = RetreatPhase.ToIdle;
+                    if (!_animator.Play(SlasherRig.Clips.CombatIdleToStandingIdle, 0.15f, restart: true))
+                        Enter(TargetAlive ? State.Chase : State.Idle);
+                    break;
+                case RetreatPhase.ToIdle:
+                    ApplyGravity(dt);
+                    if (_animator.IsFinished) Enter(TargetAlive ? State.Chase : State.Idle);
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// ActionStrafe::update: steps sideways as far as the clip's offset node carries it, turning to face Isaac.
+        /// The looping strafe ends after its time; the combat step at the clip's end.
+        /// </summary>
+        private void UpdateStrafe(float dt)
+        {
+            _strafeTimeLeft -= dt;
+            if (!TargetAlive || (_strafeOnce ? _animator.IsFinished : _strafeTimeLeft <= 0f))
+            {
+                Enter(TargetAlive ? State.Chase : State.Idle);
+                return;
+            }
+            FaceTowards(_target.transform.position, dt);
+            var step = StepAlong(sideways: true, dt, fallbackSpeed: 1.33f);
+            var side = _strafeLeft ? -transform.right : transform.right;
+            _verticalSpeed = _controller.isGrounded ? -1f : _verticalSpeed - gravity * dt;
+            _controller.Move(side * step + Vector3.up * (_verticalSpeed * dt));
+        }
+
+        /// <summary>
+        /// ai::ActionHeadlessRage: the intro roots it; the loop carries it on its own stride towards a heading picked
+        /// at random each lap. Any swipe in the loop's damage window that finds Isaac in front of it hurts him; then it
+        /// stands for a while (COMBAT_IDLE) and rages again.
+        /// </summary>
+        private void UpdateRage(float dt)
+        {
+            if (_animator.CurrentClip == SlasherRig.Clips.HeadlessRageIntro)
+            {
+                ApplyGravity(dt);
+                if (!_animator.IsFinished) return;
+                _animator.Play(SlasherRig.Clips.HeadlessRageLoop, 0.1f, restart: true);
+                _rootTravelled = 0f;
+                _rageClipTime = 0f;
+                return;
+            }
+
+            // A new lap (the clip time counts on across loops): a new way to lurch (onAnimEnd's random level direction).
+            var loop = _animator.Set.IndexOf(SlasherRig.Clips.HeadlessRageLoop);
+            var lapLength = loop >= 0 ? Mathf.Max(0.1f, _animator.Set.LengthOf(loop)) : 3f;
+            if (Mathf.Floor(_animator.ClipTime / lapLength) > Mathf.Floor(_rageClipTime / lapLength))
+            {
+                var angle = Random.Range(0f, Mathf.PI * 2f);
+                _rageHeading = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+            }
+            _rageClipTime = _animator.ClipTime;
+
+            transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(_rageHeading), RageTurnSpeed * dt);
+            var step = StepAlong(sideways: false, dt, RageFallbackSpeed);
+            _verticalSpeed = _controller.isGrounded ? -1f : _verticalSpeed - gravity * dt;
+            _controller.Move(transform.forward * step + Vector3.up * (_verticalSpeed * dt));
+
+            // The swipes themselves land on the clip's deal_damage triggers (OnAnimationTrigger).
+        }
+
+        /// <summary>
+        /// A rage swipe (ActionAttack::onDealDamageTrigger): the rage clips mark each swipe with a "deal_damage:N"
+        /// trigger instead of a damage window, six a lap in the loop and two in the intro. N is read as the swipe's
+        /// full arc in degrees (the decompiler lost which check it feeds; 90 for a jab up to 200 for the spin). Isaac
+        /// in reach and inside that arc is hit, then it stands a while (onDealDamageTriggerSuccessful).
+        /// </summary>
+        private void OnRageSwipe(string id)
+        {
+            var arc = RageSwipeArc;
+            var colon = id.IndexOf(':');
+            if (colon >= 0 && float.TryParse(id.Substring(colon + 1), System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out var parsed) && parsed > 0f) arc = parsed;
+            if (TryLandAttack(IsUber ? UberRageDamage : RageDamage, arc * 0.5f)) Enter(State.RagePause);
+        }
+
+        /// <summary>
+        /// How far the current clip's offset node moved the slasher this frame (forward or sideways); a clip without
+        /// one moves it at <paramref name="fallbackSpeed"/>. A lap's wrap-around counts as no step.
+        /// </summary>
+        private float StepAlong(bool sideways, float dt, float fallbackSpeed)
+        {
+            var definition = _animator.Set.DefinitionOf(_animator.Set.IndexOf(_animator.CurrentClip));
+            if (_rootMotion == null || definition == null || !definition.UseOffset) return fallbackSpeed * dt;
+            var travelled = Mathf.Abs(sideways ? _rootMotion.Sideways(definition, _animator.ClipTime) : _rootMotion.Forward(definition, _animator.ClipTime));
+            var step = travelled - _rootTravelled;
+            _rootTravelled = travelled;
+            return Mathf.Max(0f, step);
+        }
+
         /// <summary>How far the current clip's root motion has carried the slasher since it started (0 if none).</summary>
         private float CurrentRootMotion()
         {
@@ -647,17 +983,22 @@ namespace DeadSpace.Gameplay.Enemies
         }
 
         /// <summary>Hits the target if it is in reach and in front. One hit per swipe; a miss can still connect later in the window.</summary>
-        private void TryLandAttack()
+        private bool TryLandAttack() => TryLandAttack(attackDamage);
+
+        private bool TryLandAttack(float damage) => TryLandAttack(damage, attackArcDegrees);
+
+        private bool TryLandAttack(float damage, float halfArcDegrees)
         {
-            if (!TargetAlive) return;
+            if (!TargetAlive) return false;
             var toTarget = _target.transform.position - transform.position;
             toTarget.y = 0;
             var reach = (_crawling ? crawlAttackRange : attackRange) + 0.4f;
-            if (toTarget.magnitude > reach || !TargetOnSameLevel || Vector3.Angle(transform.forward, toTarget) > attackArcDegrees) return;
+            if (toTarget.magnitude > reach || !TargetOnSameLevel || Vector3.Angle(transform.forward, toTarget) > halfArcDegrees) return false;
 
             _attackLanded = true;
             var point = _target.transform.position + Vector3.up * 1.2f;
-            _target.TakeHit(new HitInfo(attackDamage, point, -toTarget.normalized, toTarget.normalized, null, Vector3.zero));
+            _target.TakeHit(new HitInfo(damage, point, -toTarget.normalized, toTarget.normalized, null, Vector3.zero));
+            return true;
         }
 
         private void Chase(float dt) => MoveTowards(_target.transform.position, dt);
@@ -728,7 +1069,8 @@ namespace DeadSpace.Gameplay.Enemies
                 if (!_body.IsDead) GetUp();
                 return;
             }
-            if (_state is State.Spawn or State.IntoVent or State.Scurry or State.Grapple) return;
+            // Raging blind it doesn't flinch (ActionHeadlessRage is an attack, which shrugs hits off).
+            if (_state is State.Spawn or State.IntoVent or State.Scurry or State.Grapple or State.Rage or State.RagePause) return;
             if (_state == State.Idle) Enter(State.Chase);
             if (_state == State.Attack || _state == State.React || _reactionCooldown > 0 || _crawling) return;
 
@@ -795,6 +1137,7 @@ namespace DeadSpace.Gameplay.Enemies
         private void OnDied()
         {
             var wasGrappling = _state == State.Grapple;
+            AttackSlots.Free(this);
             _state = State.Dead;
             if (wasGrappling) _playerGrapple?.Release(this);
             if (_stasis != null) _stasis.End();

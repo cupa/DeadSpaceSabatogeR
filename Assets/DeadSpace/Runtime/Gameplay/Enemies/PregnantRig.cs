@@ -30,12 +30,18 @@ namespace DeadSpace.Gameplay.Enemies
                 new(BodyZone.LegRight, new[] { "J_Right_upper_leg", "J_Right_lower_leg", "J_Right_foot" }, "mesh_preg_leg_right", leg.Health, 0.12f, true, leg.Scale, leg.OnSever),
             };
 
+        /// <summary>Carries the travel of its clips (GameObjectPregnant::init's setOffsetNode).</summary>
+        public const string OffsetNode = "locator_offset";
+
         public static class Clips
         {
             public const string Idle = "AC_STANDING_IDLE";
             public const string Walk = "AC_WALK";
+            public const string Run = "AC_RUN";
             public const string CrawlIdle = "AC_CRAWLING_IDLE";
             public const string Crawl = "AC_CRAWL";
+            public const string StrafeLeft = "AC_STRAFE_LEFT";
+            public const string StrafeRight = "AC_STRAFE_RIGHT";
             public const string AttackRight = "AC_ATTACK_STANDING_RIGHT";
             public const string AttackBoth = "AC_ATTACK_STANDING_BOTH";
             public const string CrawlAttackLeft = "AC_ATTACK_CRAWLING_LEFT";

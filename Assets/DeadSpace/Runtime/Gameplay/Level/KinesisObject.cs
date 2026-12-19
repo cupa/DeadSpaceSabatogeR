@@ -309,10 +309,74 @@ namespace DeadSpace.Gameplay.Level
             }
             if (_stasis != null && _stasis.IsActive && !_zeroG && _body != null && !_body.isKinematic)
                 _body.AddForce(Physics.gravity * _stasis.Factor, ForceMode.Acceleration);
+            SweepForEnemies();
             // Solid to the holder again once dropped or thrown clear of them.
             if (IsHeld || _holder == null || _collider.bounds.Intersects(_holder.bounds)) return;
             IgnoreHolder(false);
             _holder = null;
+        }
+
+        // ---- hitting necromorphs (GameObjectTelekinesable::contactProcessed / onUpdate) ----
+        // A necromorph's body passes through loose props (EnemyPropCollision) and its hitboxes collide with nothing,
+        // so a throw never touches one physically. While it flies the prop looks ahead for hitboxes instead. The
+        // original hurts a necromorph it meets faster than 2 m/s (Tweaks 0xddc) for 25 (0xdd4), at most once every
+        // 500 ms per prop (0xdcc).
+        private const float EnemyHitSpeed = 2f;
+        private const float EnemyThrowDamage = 25f;
+        private const float EnemyHitInterval = 0.5f;
+        // What it keeps of its speed after slamming into one.
+        private const float EnemyHitBounce = 0.3f;
+        private static readonly RaycastHit[] EnemyHits = new RaycastHit[8];
+        private float _nextEnemyHit;
+
+        /// <summary>Thrown and still flying fast enough to hurt a necromorph it meets.</summary>
+        public bool InFlight => _thrown && !IsHeld && _body != null && !_body.isKinematic &&
+                                _body.linearVelocity.sqrMagnitude >= EnemyHitSpeed * EnemyHitSpeed;
+
+        private void SweepForEnemies()
+        {
+            if (!_thrown || IsHeld || _body == null || _body.isKinematic || _collider == null || Time.time < _nextEnemyHit) return;
+            var velocity = _body.linearVelocity;
+            var speed = velocity.magnitude;
+            if (speed < EnemyHitSpeed) return;
+            var layer = GameLayers.EnemyHitbox;
+            if (layer < 0) return;
+
+            var bounds = _collider.bounds;
+            var extents = bounds.extents;
+            var radius = Mathf.Max(0.1f, Mathf.Min(extents.x, Mathf.Min(extents.y, extents.z)));
+            var direction = velocity / speed;
+            // Start a little behind the centre so a hitbox already overlapping the prop counts too.
+            var from = bounds.center - direction * radius;
+            var count = Physics.SphereCastNonAlloc(from, radius, direction, EnemyHits, speed * Time.fixedDeltaTime + radius,
+                1 << layer, QueryTriggerInteraction.Collide);
+            var best = -1;
+            for (var i = 0; i < count; i++)
+            {
+                if (EnemyHits[i].collider.GetComponentInParent<Enemies.NecromorphBody>() is not { IsDead: false }) continue;
+                if (best < 0 || EnemyHits[i].distance < EnemyHits[best].distance) best = i;
+            }
+            if (best < 0) return;
+
+            var hit = EnemyHits[best];
+            var target = hit.collider.GetComponentInParent<Enemies.NecromorphBody>();
+            var point = hit.point == Vector3.zero ? hit.collider.ClosestPoint(bounds.center) : hit.point;
+            _nextEnemyHit = Time.time + EnemyHitInterval;
+            HardImpact?.Invoke();
+            if (_thrownContactPending)
+            {
+                _thrownContactPending = false;
+                ThrownContact?.Invoke();
+            }
+            if (Sounds != null)
+            {
+                _lastImpact = Time.time;
+                Sounds.Play(ImpactSound, point);
+            }
+            target.TakeHit(new HitInfo(EnemyThrowDamage, point, -direction, direction, hit.collider, Vector3.zero, DamageSource.Kinesis));
+            GameStats.ReportKinesisHit();
+            // It slams into the body and drops away rather than flying on through it.
+            if (_body != null && !_body.isKinematic) _body.linearVelocity = velocity * EnemyHitBounce;
         }
 
         private void IgnoreHolder(bool ignore)

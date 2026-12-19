@@ -44,6 +44,21 @@ namespace DeadSpace.Gameplay.Enemies
             public const string Walk = "AC_WALK";
             public const string Run = "AC_RUN";
             public const string CombatIdle = "AC_COMBAT_IDLE";
+
+            // Sidesteps (ai::ActionStrafe): looping from afar, a single wide step when close.
+            public const string StrafeLeft = "AC_STRAFE_LEFT";
+            public const string StrafeRight = "AC_STRAFE_RIGHT";
+            public const string StrafeLeftCombat = "AC_STRAFE_LEFT_COMBAT";
+            public const string StrafeRightCombat = "AC_STRAFE_RIGHT_COMBAT";
+
+            // Backing off after a swing (ai::ActionRetreatSlasher).
+            public const string IdleToCombatRetreat = "AC_IDLE_TO_COMBAT_RETREAT";
+            public const string CombatRetreat = "AC_COMBAT_RETREAT";
+            public const string CombatIdleToStandingIdle = "AC_COMBAT_IDLE_TO_STANDING_IDLE";
+
+            // Headless, it lashes about blindly (ai::ActionHeadlessRage).
+            public const string HeadlessRageIntro = "AC_HEADLESS_RAGE_INTRO";
+            public const string HeadlessRageLoop = "AC_HEADLESS_RAGE_LOOP";
             public const string AttackLeft = "AC_ATTACK_STANDING_LEFT";
             public const string AttackRight = "AC_ATTACK_STANDING_RIGHT";
             public const string HitTorso = "AC_HIT_STANDING_TORSO";
@@ -101,6 +116,9 @@ namespace DeadSpace.Gameplay.Enemies
 
         /// <summary>Animation window in which an attack can hit (from the model's .bin data).</summary>
         public const string DamageWindow = "deal_damage";
+
+        /// <summary>A single damage moment ("deal_damage:N", N the swipe's arc), as the headless rage clips mark theirs.</summary>
+        public const string DamageTrigger = "deal_damage";
 
         /// <summary>Sound events (sounds/soundBase.sb).</summary>
         public static class Sounds

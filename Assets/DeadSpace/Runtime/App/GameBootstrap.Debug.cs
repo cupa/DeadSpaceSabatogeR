@@ -166,12 +166,16 @@ namespace DeadSpace.App
         /// The iPad's unused super brute and super lurker skins on the brutes and lurkers made from now on
         /// (restart the level to see them on those already there).
         /// </summary>
-        private void ToggleSuperTextures() =>
-            Gameplay.Enemies.EnemyFactory.DebugSuperTextures = !Gameplay.Enemies.EnemyFactory.DebugSuperTextures;
+        private void ToggleSuperTextures()
+        {
+            _settings.SuperEnemySkins = !_settings.SuperEnemySkins;
+            _settings.Save();
+            Gameplay.Enemies.EnemyFactory.SuperTextures = _settings.SuperEnemySkins;
+        }
 
         private string SuperTexturesStatus()
         {
-            if (!Gameplay.Enemies.EnemyFactory.DebugSuperTextures) return string.Empty;
+            if (!Gameplay.Enemies.EnemyFactory.SuperTextures) return string.Empty;
             var there = _gameFiles != null && _gameFiles.Exists(Gameplay.Enemies.BruteRig.SuperTexture)
                 && _gameFiles.Exists(Gameplay.Enemies.LurkerRig.SuperTexture);
             return there
