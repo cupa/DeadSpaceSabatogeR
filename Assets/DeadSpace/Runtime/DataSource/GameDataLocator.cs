@@ -20,7 +20,7 @@ namespace DeadSpace.DataSource
     /// </summary>
     public sealed class GameDataLocator
     {
-        private readonly JsonFileStore<GameDataSettings> _store = new("gamedata.json");
+        private readonly JsonFileStore<GameDataSettings> _store = new("gamedata.json", playerSave: false);
         private GameDataSettings _settings;
 
         public GameDataLocator()

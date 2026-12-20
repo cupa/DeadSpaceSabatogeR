@@ -149,7 +149,7 @@ namespace DeadSpace.Tests
         [Test]
         public void RecompLauncherManifest_StartsTheGameWithThePlayersFile()
         {
-            var json = System.IO.File.ReadAllText("Packaging/recomplauncher.json");
+            var json = System.IO.File.ReadAllText("recomplauncher.json");
             StringAssert.Contains("\"format\": 1", json);
             StringAssert.Contains("\"{input:game}\"", json);
             StringAssert.Contains("DeadSpaceSabatogeR.x86_64", json);

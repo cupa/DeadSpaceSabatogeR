@@ -818,14 +818,14 @@ namespace DeadSpace.Input
             CaptureUserBindings(layoutApplied: true);
             _asset.RemoveAllBindingOverrides();
             foreach (var ((action, index), path) in _userBindings) _asset.FindAction(action)?.ApplyBindingOverride(index, path);
-            PlayerPrefs.SetString(OverridesKey, _asset.SaveBindingOverridesAsJson());
-            PlayerPrefs.Save();
+            DeadSpace.Core.Prefs.SetString(OverridesKey, _asset.SaveBindingOverridesAsJson());
+            DeadSpace.Core.Prefs.Save();
             ApplyPadLayout();
         }
 
         private void LoadBindingOverrides()
         {
-            var json = PlayerPrefs.GetString(OverridesKey, string.Empty);
+            var json = DeadSpace.Core.Prefs.GetString(OverridesKey, string.Empty);
             if (string.IsNullOrEmpty(json)) return;
             try
             {

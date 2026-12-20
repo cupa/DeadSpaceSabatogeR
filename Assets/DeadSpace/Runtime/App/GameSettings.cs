@@ -163,51 +163,51 @@ namespace DeadSpace.App
         {
             return new GameSettings
             {
-                MusicLevel = PlayerPrefs.GetFloat(Prefix + "MusicLevel", 1f),
-                EffectsLevel = PlayerPrefs.GetFloat(Prefix + "EffectsLevel", 1f),
-                VoiceLevel = PlayerPrefs.GetFloat(Prefix + "VoiceLevel", 1f),
-                SubtitleSize = PlayerPrefs.GetInt(Prefix + "SubtitleSize", 1),
-                SubtitleBackground = PlayerPrefs.GetInt(Prefix + "SubtitleBackground", 0),
-                HudLimited = PlayerPrefs.GetInt(Prefix + "HudLimited", 0) != 0,
-                Sensitivity = PlayerPrefs.GetFloat(Prefix + "Sensitivity", 0.5f),
-                InvertY = PlayerPrefs.GetInt(Prefix + "InvertY", 0) != 0,
-                Tutorials = PlayerPrefs.GetInt(Prefix + "Tutorials", 1) != 0,
-                AutoReload = PlayerPrefs.GetInt(Prefix + "AutoReload", 1) != 0,
-                Subtitles = PlayerPrefs.GetInt(Prefix + "Subtitles", 1) != 0,
-                OriginalCamera = PlayerPrefs.GetInt(Prefix + "OriginalCamera", 1) != 0,
-                OriginalCrosshair = PlayerPrefs.GetInt(Prefix + "OriginalCrosshair", 1) != 0,
-                TouchControls = PlayerPrefs.GetInt(Prefix + "TouchControls", 1) != 0,
-                TouchSwapped = PlayerPrefs.GetInt(Prefix + "TouchSwapped", 0) != 0,
-                ShoulderMode = PlayerPrefs.GetInt(Prefix + "ShoulderMode", 0),
-                RunZoomOut = PlayerPrefs.GetInt(Prefix + "RunZoomOut2", 1) != 0,
-                AimKick = PlayerPrefs.GetInt(Prefix + "AimKick", 1) != 0,
-                SuperEnemySkins = PlayerPrefs.GetInt(Prefix + "SuperEnemySkins", 0) != 0,
-                Language = PlayerPrefs.GetString(Prefix + "Language", "en-us"),
-                StickLayout = PlayerPrefs.GetInt(Prefix + "StickLayout", 0),
-                SwapTriggers = PlayerPrefs.GetInt(Prefix + "SwapTriggers", 0) != 0,
-                MirrorMenus = PlayerPrefs.GetInt(Prefix + "MirrorMenus", 0) != 0,
-                Brightness = PlayerPrefs.GetFloat(Prefix + "Brightness", 0.5f),
-                ResolutionWidth = PlayerPrefs.GetInt(Prefix + "ResolutionWidth", 0),
-                ResolutionHeight = PlayerPrefs.GetInt(Prefix + "ResolutionHeight", 0),
-                WindowMode = PlayerPrefs.GetInt(Prefix + "WindowMode", 0),
-                VSync = PlayerPrefs.GetInt(Prefix + "VSync", 1) != 0,
-                FrameCap = PlayerPrefs.GetInt(Prefix + "FrameCap", 0),
-                AntiAliasing = PlayerPrefs.GetInt(Prefix + "AntiAliasing", 4),
-                RenderScale = PlayerPrefs.GetFloat(Prefix + "RenderScale", 1f),
-                Upscaler = PlayerPrefs.GetInt(Prefix + "Upscaler", 0),
-                UpscalerMode = PlayerPrefs.GetInt(Prefix + "UpscalerMode", 1),
-                FsrSharpness = PlayerPrefs.GetFloat(Prefix + "FsrSharpness", 0.9f),
-                FieldOfView = PlayerPrefs.GetInt(Prefix + "FieldOfView", 60),
-                MotionBlur = PlayerPrefs.GetInt(Prefix + "MotionBlur", 0),
-                FilmGrain = PlayerPrefs.GetInt(Prefix + "FilmGrain", 0),
-                Bloom = PlayerPrefs.GetInt(Prefix + "Bloom", 0),
-                Vignette = PlayerPrefs.GetInt(Prefix + "Vignette", 0),
-                ChromaticAberration = PlayerPrefs.GetInt(Prefix + "ChromaticAberration", 0),
-                AmbientOcclusion = PlayerPrefs.GetInt(Prefix + "AmbientOcclusion", 0),
-                TextureQuality = PlayerPrefs.GetInt(Prefix + "TextureQuality", 0),
+                MusicLevel = DeadSpace.Core.Prefs.GetFloat(Prefix + "MusicLevel", 1f),
+                EffectsLevel = DeadSpace.Core.Prefs.GetFloat(Prefix + "EffectsLevel", 1f),
+                VoiceLevel = DeadSpace.Core.Prefs.GetFloat(Prefix + "VoiceLevel", 1f),
+                SubtitleSize = DeadSpace.Core.Prefs.GetInt(Prefix + "SubtitleSize", 1),
+                SubtitleBackground = DeadSpace.Core.Prefs.GetInt(Prefix + "SubtitleBackground", 0),
+                HudLimited = DeadSpace.Core.Prefs.GetInt(Prefix + "HudLimited", 0) != 0,
+                Sensitivity = DeadSpace.Core.Prefs.GetFloat(Prefix + "Sensitivity", 0.5f),
+                InvertY = DeadSpace.Core.Prefs.GetInt(Prefix + "InvertY", 0) != 0,
+                Tutorials = DeadSpace.Core.Prefs.GetInt(Prefix + "Tutorials", 1) != 0,
+                AutoReload = DeadSpace.Core.Prefs.GetInt(Prefix + "AutoReload", 1) != 0,
+                Subtitles = DeadSpace.Core.Prefs.GetInt(Prefix + "Subtitles", 1) != 0,
+                OriginalCamera = DeadSpace.Core.Prefs.GetInt(Prefix + "OriginalCamera", 1) != 0,
+                OriginalCrosshair = DeadSpace.Core.Prefs.GetInt(Prefix + "OriginalCrosshair", 1) != 0,
+                TouchControls = DeadSpace.Core.Prefs.GetInt(Prefix + "TouchControls", 1) != 0,
+                TouchSwapped = DeadSpace.Core.Prefs.GetInt(Prefix + "TouchSwapped", 0) != 0,
+                ShoulderMode = DeadSpace.Core.Prefs.GetInt(Prefix + "ShoulderMode", 0),
+                RunZoomOut = DeadSpace.Core.Prefs.GetInt(Prefix + "RunZoomOut2", 1) != 0,
+                AimKick = DeadSpace.Core.Prefs.GetInt(Prefix + "AimKick", 1) != 0,
+                SuperEnemySkins = DeadSpace.Core.Prefs.GetInt(Prefix + "SuperEnemySkins", 0) != 0,
+                Language = DeadSpace.Core.Prefs.GetString(Prefix + "Language", "en-us"),
+                StickLayout = DeadSpace.Core.Prefs.GetInt(Prefix + "StickLayout", 0),
+                SwapTriggers = DeadSpace.Core.Prefs.GetInt(Prefix + "SwapTriggers", 0) != 0,
+                MirrorMenus = DeadSpace.Core.Prefs.GetInt(Prefix + "MirrorMenus", 0) != 0,
+                Brightness = DeadSpace.Core.Prefs.GetFloat(Prefix + "Brightness", 0.5f),
+                ResolutionWidth = DeadSpace.Core.Prefs.GetInt(Prefix + "ResolutionWidth", 0),
+                ResolutionHeight = DeadSpace.Core.Prefs.GetInt(Prefix + "ResolutionHeight", 0),
+                WindowMode = DeadSpace.Core.Prefs.GetInt(Prefix + "WindowMode", 0),
+                VSync = DeadSpace.Core.Prefs.GetInt(Prefix + "VSync", 1) != 0,
+                FrameCap = DeadSpace.Core.Prefs.GetInt(Prefix + "FrameCap", 0),
+                AntiAliasing = DeadSpace.Core.Prefs.GetInt(Prefix + "AntiAliasing", 4),
+                RenderScale = DeadSpace.Core.Prefs.GetFloat(Prefix + "RenderScale", 1f),
+                Upscaler = DeadSpace.Core.Prefs.GetInt(Prefix + "Upscaler", 0),
+                UpscalerMode = DeadSpace.Core.Prefs.GetInt(Prefix + "UpscalerMode", 1),
+                FsrSharpness = DeadSpace.Core.Prefs.GetFloat(Prefix + "FsrSharpness", 0.9f),
+                FieldOfView = DeadSpace.Core.Prefs.GetInt(Prefix + "FieldOfView", 60),
+                MotionBlur = DeadSpace.Core.Prefs.GetInt(Prefix + "MotionBlur", 0),
+                FilmGrain = DeadSpace.Core.Prefs.GetInt(Prefix + "FilmGrain", 0),
+                Bloom = DeadSpace.Core.Prefs.GetInt(Prefix + "Bloom", 0),
+                Vignette = DeadSpace.Core.Prefs.GetInt(Prefix + "Vignette", 0),
+                ChromaticAberration = DeadSpace.Core.Prefs.GetInt(Prefix + "ChromaticAberration", 0),
+                AmbientOcclusion = DeadSpace.Core.Prefs.GetInt(Prefix + "AmbientOcclusion", 0),
+                TextureQuality = DeadSpace.Core.Prefs.GetInt(Prefix + "TextureQuality", 0),
                 // On unless turned off (it is only used when the iPad release was given).
-                IpadHdArt = PlayerPrefs.GetInt(Prefix + "IpadHdArt", 1) != 0,
-                TextureOverrides = PlayerPrefs.GetInt(Prefix + "TextureOverrides", 1) != 0,
+                IpadHdArt = DeadSpace.Core.Prefs.GetInt(Prefix + "IpadHdArt", 1) != 0,
+                TextureOverrides = DeadSpace.Core.Prefs.GetInt(Prefix + "TextureOverrides", 1) != 0,
             }.Migrated();
         }
 
@@ -224,51 +224,51 @@ namespace DeadSpace.App
 
         public void Save()
         {
-            PlayerPrefs.SetInt(Prefix + "IpadHdArt", IpadHdArt ? 1 : 0);
-            PlayerPrefs.SetInt(Prefix + "TextureOverrides", TextureOverrides ? 1 : 0);
-            PlayerPrefs.SetFloat(Prefix + "MusicLevel", MusicLevel);
-            PlayerPrefs.SetFloat(Prefix + "EffectsLevel", EffectsLevel);
-            PlayerPrefs.SetFloat(Prefix + "VoiceLevel", VoiceLevel);
-            PlayerPrefs.SetInt(Prefix + "SubtitleSize", SubtitleSize);
-            PlayerPrefs.SetInt(Prefix + "SubtitleBackground", SubtitleBackground);
-            PlayerPrefs.SetInt(Prefix + "HudLimited", HudLimited ? 1 : 0);
-            PlayerPrefs.SetFloat(Prefix + "Sensitivity", Sensitivity);
-            PlayerPrefs.SetInt(Prefix + "InvertY", InvertY ? 1 : 0);
-            PlayerPrefs.SetInt(Prefix + "Tutorials", Tutorials ? 1 : 0);
-            PlayerPrefs.SetInt(Prefix + "AutoReload", AutoReload ? 1 : 0);
-            PlayerPrefs.SetInt(Prefix + "Subtitles", Subtitles ? 1 : 0);
-            PlayerPrefs.SetInt(Prefix + "OriginalCamera", OriginalCamera ? 1 : 0);
-            PlayerPrefs.SetInt(Prefix + "OriginalCrosshair", OriginalCrosshair ? 1 : 0);
-            PlayerPrefs.SetInt(Prefix + "TouchControls", TouchControls ? 1 : 0);
-            PlayerPrefs.SetInt(Prefix + "TouchSwapped", TouchSwapped ? 1 : 0);
-            PlayerPrefs.SetInt(Prefix + "ShoulderMode", ShoulderMode);
-            PlayerPrefs.SetInt(Prefix + "RunZoomOut2", RunZoomOut ? 1 : 0);
-            PlayerPrefs.SetInt(Prefix + "AimKick", AimKick ? 1 : 0);
-            PlayerPrefs.SetInt(Prefix + "SuperEnemySkins", SuperEnemySkins ? 1 : 0);
-            PlayerPrefs.SetString(Prefix + "Language", Language ?? "en-us");
-            PlayerPrefs.SetInt(Prefix + "StickLayout", StickLayout);
-            PlayerPrefs.SetInt(Prefix + "SwapTriggers", SwapTriggers ? 1 : 0);
-            PlayerPrefs.SetInt(Prefix + "MirrorMenus", MirrorMenus ? 1 : 0);
-            PlayerPrefs.SetFloat(Prefix + "Brightness", Brightness);
-            PlayerPrefs.SetInt(Prefix + "ResolutionWidth", ResolutionWidth);
-            PlayerPrefs.SetInt(Prefix + "ResolutionHeight", ResolutionHeight);
-            PlayerPrefs.SetInt(Prefix + "WindowMode", WindowMode);
-            PlayerPrefs.SetInt(Prefix + "VSync", VSync ? 1 : 0);
-            PlayerPrefs.SetInt(Prefix + "FrameCap", FrameCap);
-            PlayerPrefs.SetInt(Prefix + "AntiAliasing", AntiAliasing);
-            PlayerPrefs.SetFloat(Prefix + "RenderScale", RenderScale);
-            PlayerPrefs.SetInt(Prefix + "Upscaler", Upscaler);
-            PlayerPrefs.SetInt(Prefix + "UpscalerMode", UpscalerMode);
-            PlayerPrefs.SetFloat(Prefix + "FsrSharpness", FsrSharpness);
-            PlayerPrefs.SetInt(Prefix + "FieldOfView", FieldOfView);
-            PlayerPrefs.SetInt(Prefix + "MotionBlur", MotionBlur);
-            PlayerPrefs.SetInt(Prefix + "FilmGrain", FilmGrain);
-            PlayerPrefs.SetInt(Prefix + "Bloom", Bloom);
-            PlayerPrefs.SetInt(Prefix + "Vignette", Vignette);
-            PlayerPrefs.SetInt(Prefix + "ChromaticAberration", ChromaticAberration);
-            PlayerPrefs.SetInt(Prefix + "AmbientOcclusion", AmbientOcclusion);
-            PlayerPrefs.SetInt(Prefix + "TextureQuality", TextureQuality);
-            PlayerPrefs.Save();
+            DeadSpace.Core.Prefs.SetInt(Prefix + "IpadHdArt", IpadHdArt ? 1 : 0);
+            DeadSpace.Core.Prefs.SetInt(Prefix + "TextureOverrides", TextureOverrides ? 1 : 0);
+            DeadSpace.Core.Prefs.SetFloat(Prefix + "MusicLevel", MusicLevel);
+            DeadSpace.Core.Prefs.SetFloat(Prefix + "EffectsLevel", EffectsLevel);
+            DeadSpace.Core.Prefs.SetFloat(Prefix + "VoiceLevel", VoiceLevel);
+            DeadSpace.Core.Prefs.SetInt(Prefix + "SubtitleSize", SubtitleSize);
+            DeadSpace.Core.Prefs.SetInt(Prefix + "SubtitleBackground", SubtitleBackground);
+            DeadSpace.Core.Prefs.SetInt(Prefix + "HudLimited", HudLimited ? 1 : 0);
+            DeadSpace.Core.Prefs.SetFloat(Prefix + "Sensitivity", Sensitivity);
+            DeadSpace.Core.Prefs.SetInt(Prefix + "InvertY", InvertY ? 1 : 0);
+            DeadSpace.Core.Prefs.SetInt(Prefix + "Tutorials", Tutorials ? 1 : 0);
+            DeadSpace.Core.Prefs.SetInt(Prefix + "AutoReload", AutoReload ? 1 : 0);
+            DeadSpace.Core.Prefs.SetInt(Prefix + "Subtitles", Subtitles ? 1 : 0);
+            DeadSpace.Core.Prefs.SetInt(Prefix + "OriginalCamera", OriginalCamera ? 1 : 0);
+            DeadSpace.Core.Prefs.SetInt(Prefix + "OriginalCrosshair", OriginalCrosshair ? 1 : 0);
+            DeadSpace.Core.Prefs.SetInt(Prefix + "TouchControls", TouchControls ? 1 : 0);
+            DeadSpace.Core.Prefs.SetInt(Prefix + "TouchSwapped", TouchSwapped ? 1 : 0);
+            DeadSpace.Core.Prefs.SetInt(Prefix + "ShoulderMode", ShoulderMode);
+            DeadSpace.Core.Prefs.SetInt(Prefix + "RunZoomOut2", RunZoomOut ? 1 : 0);
+            DeadSpace.Core.Prefs.SetInt(Prefix + "AimKick", AimKick ? 1 : 0);
+            DeadSpace.Core.Prefs.SetInt(Prefix + "SuperEnemySkins", SuperEnemySkins ? 1 : 0);
+            DeadSpace.Core.Prefs.SetString(Prefix + "Language", Language ?? "en-us");
+            DeadSpace.Core.Prefs.SetInt(Prefix + "StickLayout", StickLayout);
+            DeadSpace.Core.Prefs.SetInt(Prefix + "SwapTriggers", SwapTriggers ? 1 : 0);
+            DeadSpace.Core.Prefs.SetInt(Prefix + "MirrorMenus", MirrorMenus ? 1 : 0);
+            DeadSpace.Core.Prefs.SetFloat(Prefix + "Brightness", Brightness);
+            DeadSpace.Core.Prefs.SetInt(Prefix + "ResolutionWidth", ResolutionWidth);
+            DeadSpace.Core.Prefs.SetInt(Prefix + "ResolutionHeight", ResolutionHeight);
+            DeadSpace.Core.Prefs.SetInt(Prefix + "WindowMode", WindowMode);
+            DeadSpace.Core.Prefs.SetInt(Prefix + "VSync", VSync ? 1 : 0);
+            DeadSpace.Core.Prefs.SetInt(Prefix + "FrameCap", FrameCap);
+            DeadSpace.Core.Prefs.SetInt(Prefix + "AntiAliasing", AntiAliasing);
+            DeadSpace.Core.Prefs.SetFloat(Prefix + "RenderScale", RenderScale);
+            DeadSpace.Core.Prefs.SetInt(Prefix + "Upscaler", Upscaler);
+            DeadSpace.Core.Prefs.SetInt(Prefix + "UpscalerMode", UpscalerMode);
+            DeadSpace.Core.Prefs.SetFloat(Prefix + "FsrSharpness", FsrSharpness);
+            DeadSpace.Core.Prefs.SetInt(Prefix + "FieldOfView", FieldOfView);
+            DeadSpace.Core.Prefs.SetInt(Prefix + "MotionBlur", MotionBlur);
+            DeadSpace.Core.Prefs.SetInt(Prefix + "FilmGrain", FilmGrain);
+            DeadSpace.Core.Prefs.SetInt(Prefix + "Bloom", Bloom);
+            DeadSpace.Core.Prefs.SetInt(Prefix + "Vignette", Vignette);
+            DeadSpace.Core.Prefs.SetInt(Prefix + "ChromaticAberration", ChromaticAberration);
+            DeadSpace.Core.Prefs.SetInt(Prefix + "AmbientOcclusion", AmbientOcclusion);
+            DeadSpace.Core.Prefs.SetInt(Prefix + "TextureQuality", TextureQuality);
+            DeadSpace.Core.Prefs.Save();
         }
 
         public GameSettings Clone() => (GameSettings)MemberwiseClone();

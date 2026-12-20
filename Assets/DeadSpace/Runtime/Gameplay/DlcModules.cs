@@ -29,13 +29,13 @@ namespace DeadSpace.Gameplay
         /// <summary>A module was unlocked or removed.</summary>
         public static event Action<DlcModule> Changed;
 
-        public static bool IsUnlocked(DlcModule module) => PlayerPrefs.GetInt(KeyPrefix + module, 0) != 0;
+        public static bool IsUnlocked(DlcModule module) => DeadSpace.Core.Prefs.GetInt(KeyPrefix + module, 0) != 0;
 
         public static void SetUnlocked(DlcModule module, bool unlocked)
         {
             if (IsUnlocked(module) == unlocked) return;
-            PlayerPrefs.SetInt(KeyPrefix + module, unlocked ? 1 : 0);
-            PlayerPrefs.Save();
+            DeadSpace.Core.Prefs.SetInt(KeyPrefix + module, unlocked ? 1 : 0);
+            DeadSpace.Core.Prefs.Save();
             Changed?.Invoke(module);
         }
 

@@ -259,7 +259,7 @@ namespace DeadSpace.App
             _sounds = new GameObject("Sounds").AddComponent<SoundPlayer>();
             _sounds.transform.SetParent(transform, worldPositionStays: false);
             _sounds.Initialize(_assets.Audio);
-            AudioListener.volume = PlayerPrefs.GetFloat(VolumeKey, DefaultVolume);
+            AudioListener.volume = DeadSpace.Core.Prefs.GetFloat(VolumeKey, DefaultVolume);
             ServiceRegistry.Register(_sounds);
 
             _effects = new GameObject("Effects").AddComponent<ParticleEffects>();
@@ -977,7 +977,7 @@ namespace DeadSpace.App
             if (keyboard != null && (keyboard.minusKey.wasPressedThisFrame || keyboard.equalsKey.wasPressedThisFrame))
             {
                 AudioListener.volume = Mathf.Clamp01(Mathf.Round((AudioListener.volume + (keyboard.equalsKey.wasPressedThisFrame ? 0.1f : -0.1f)) * 10f) / 10f);
-                PlayerPrefs.SetFloat(VolumeKey, AudioListener.volume);
+                DeadSpace.Core.Prefs.SetFloat(VolumeKey, AudioListener.volume);
                 UnityEngine.Debug.Log($"[GameBootstrap] Volume {AudioListener.volume:P0}");
             }
             // Development: F7 switches to the next of Isaac's four suits.

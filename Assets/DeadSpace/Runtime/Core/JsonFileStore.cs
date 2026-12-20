@@ -12,9 +12,13 @@ namespace DeadSpace.Core
     {
         private readonly string _path;
 
-        public JsonFileStore(string fileName)
+        /// <param name="playerSave">
+        /// A save (profiles, achievements, unlocks): kept in the launcher's data folder when there is one
+        /// (<see cref="DataFolder.Saves"/>), so it is backed up. Off for files about this PC only (where the game copy is).
+        /// </param>
+        public JsonFileStore(string fileName, bool playerSave = true)
         {
-            _path = Path.Combine(Application.persistentDataPath, fileName);
+            _path = Path.Combine(playerSave ? DataFolder.Saves : Application.persistentDataPath, fileName);
         }
 
         public string FilePath => _path;

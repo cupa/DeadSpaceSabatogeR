@@ -88,8 +88,8 @@ namespace DeadSpace.App
             var cards = new List<SurvivalMapCard>();
             foreach (var map in _survivalMaps)
             {
-                var time = PlayerPrefs.GetFloat(Best(map.Id, mode, "Time"), 0f);
-                var total = PlayerPrefs.GetInt(Best(map.Id, mode, "Total"), 0);
+                var time = DeadSpace.Core.Prefs.GetFloat(Best(map.Id, mode, "Time"), 0f);
+                var total = DeadSpace.Core.Prefs.GetInt(Best(map.Id, mode, "Total"), 0);
                 cards.Add(new SurvivalMapCard(Localize(map.ShortNameStringId), map.Thumb, FormatTime(time), total.ToString()));
             }
             _survivalSelect = new SurvivalSelectScreen(_layouts, _document.rootVisualElement, mode == SurvivalMode.Timed, cards);
@@ -201,13 +201,13 @@ namespace DeadSpace.App
             var id = results.LevelId;
             var mode = results.Mode;
             var total = results.Total;
-            var bestCombo = Mathf.Max(results.BestCombo, PlayerPrefs.GetInt(Best(id, mode, "Combo"), 0));
-            var bestTotal = Mathf.Max(total, PlayerPrefs.GetInt(Best(id, mode, "Total"), 0));
-            var bestTime = Mathf.Max(results.Seconds, PlayerPrefs.GetFloat(Best(id, mode, "Time"), 0f));
-            PlayerPrefs.SetInt(Best(id, mode, "Combo"), bestCombo);
-            PlayerPrefs.SetInt(Best(id, mode, "Total"), bestTotal);
-            if (mode == SurvivalMode.Endless) PlayerPrefs.SetFloat(Best(id, mode, "Time"), bestTime);
-            PlayerPrefs.Save();
+            var bestCombo = Mathf.Max(results.BestCombo, DeadSpace.Core.Prefs.GetInt(Best(id, mode, "Combo"), 0));
+            var bestTotal = Mathf.Max(total, DeadSpace.Core.Prefs.GetInt(Best(id, mode, "Total"), 0));
+            var bestTime = Mathf.Max(results.Seconds, DeadSpace.Core.Prefs.GetFloat(Best(id, mode, "Time"), 0f));
+            DeadSpace.Core.Prefs.SetInt(Best(id, mode, "Combo"), bestCombo);
+            DeadSpace.Core.Prefs.SetInt(Best(id, mode, "Total"), bestTotal);
+            if (mode == SurvivalMode.Endless) DeadSpace.Core.Prefs.SetFloat(Best(id, mode, "Time"), bestTime);
+            DeadSpace.Core.Prefs.Save();
             BankSurvivalCredits(results.Credits);
 
             var view = new SurvivalResultsView

@@ -9,7 +9,7 @@ namespace DeadSpace.Editor
 {
     /// <summary>
     /// Readies the builds for a GitHub release that RecompLauncher can install. Each build gets
-    /// Packaging/recomplauncher.json at its top, next to the executable (the launcher only reads the copy inside a
+    /// recomplauncher.json (kept at the repository root) at its top, next to the executable (the launcher only reads the copy inside a
     /// release). "Package Release" then packs Builds/Linux, Builds/Windows and Builds/macOS into Builds/Release with
     /// the names the launcher picks a player's download by: DeadSpaceSabatogeR-v1.0-Linux-x64.tar.gz, ...-Windows-x64.zip
     /// and ...-macOS-arm64.zip. The Linux archive is a tar and the macOS zip carries Unix modes, so executables keep
@@ -17,7 +17,7 @@ namespace DeadSpace.Editor
     /// </summary>
     public static class ReleasePackaging
     {
-        private const string Manifest = "Packaging/recomplauncher.json";
+        private const string Manifest = "recomplauncher.json";
         private const string VersionFile = "Packaging/VERSION";
 
         /// <summary>The release version (Packaging/VERSION, e.g. 1.0.0): the archives' names and every build's own.</summary>
