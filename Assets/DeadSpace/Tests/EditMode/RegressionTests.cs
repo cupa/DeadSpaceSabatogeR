@@ -14,6 +14,36 @@ namespace DeadSpace.Tests
     {
         private const string ControlsPath = "Assets/DeadSpace/Settings/Input/DeadSpaceControls.inputactions";
 
+        // ---- achievements ----
+
+        /// <summary>
+        /// A kill while held in stasis is reported as one, though every brain ends the stasis as its necromorph dies
+        /// (the stasis-then-saw achievement never unlocked).
+        /// </summary>
+        [Test]
+        public void Kill_InStasis_IsReportedAsInStasis()
+        {
+            var enemy = new GameObject("Necromorph");
+            var inStasis = false;
+            void OnKilled(DeadSpace.Gameplay.EnemyKind kind, DeadSpace.Gameplay.Combat.DamageSource source, bool held) => inStasis = held;
+            DeadSpace.Gameplay.GameStats.Killed += OnKilled;
+            try
+            {
+                var stasis = enemy.AddComponent<DeadSpace.Gameplay.Combat.Stasis>();
+                var body = enemy.AddComponent<DeadSpace.Gameplay.Enemies.NecromorphBody>();
+                body.Died += stasis.End;
+                Assert.That(stasis.Apply(5f), Is.True);
+                body.Kill();
+                Assert.That(stasis.IsActive, Is.False);
+                Assert.That(inStasis, Is.True);
+            }
+            finally
+            {
+                DeadSpace.Gameplay.GameStats.Killed -= OnKilled;
+                Object.DestroyImmediate(enemy);
+            }
+        }
+
         // ---- the left-handed pad layouts ----
 
         [Test]
@@ -151,7 +181,11 @@ namespace DeadSpace.Tests
         {
             var json = System.IO.File.ReadAllText("recomplauncher.json");
             StringAssert.Contains("\"format\": 1", json);
-            StringAssert.Contains("\"{input:game}\"", json);
+            // The setup step gets the copy as one argument (the launcher drops any argument naming a copy that's gone);
+            // the game then starts from the copy it kept.
+            StringAssert.Contains("\"--game={input:game}\"", json);
+            StringAssert.Contains("\"--prepare\"", json);
+            StringAssert.Contains("\"{install}/game/ready\"", json);
             StringAssert.Contains("DeadSpaceSabatogeR.x86_64", json);
             StringAssert.Contains("Dead Space SabatogeR.exe", json);
         }

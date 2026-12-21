@@ -18,9 +18,21 @@
         }
       ],
       "dumps": [
-        { "name": "Android (Amazon)", "crc32": "8f0e170a", "size": 295945024 },
-        { "name": "iPhone 1.0.3", "crc32": "c3a8616f", "size": 312255982 },
-        { "name": "iPad 1.3.11", "crc32": "cb7fce8b", "size": 453932143 }
+        {
+          "name": "Android (Amazon)",
+          "crc32": "8f0e170a",
+          "size": 295945024
+        },
+        {
+          "name": "iPhone 1.0.3",
+          "crc32": "c3a8616f",
+          "size": 312255982
+        },
+        {
+          "name": "iPad 1.3.11",
+          "crc32": "cb7fce8b",
+          "size": 453932143
+        }
       ]
     }
   ],
@@ -32,9 +44,36 @@
     ],
     "args": [
       "--game",
-      "{input:game}",
+      "{install}/game",
       "--data",
       "{data}"
+    ]
+  },
+  "prepare": {
+    "label": "Checking and keeping your copy",
+    "program": [
+      "DeadSpaceSabatogeR.x86_64",
+      "Dead Space SabatogeR.exe",
+      "Dead Space SabatogeR.app"
+    ],
+    "args": [
+      "--prepare",
+      "-batchmode",
+      "-nographics",
+      "--game={input:game}",
+      "--out",
+      "{install}/game"
+    ],
+    "done": [
+      "{install}/game/ready"
+    ],
+    "keeps_copy": true
+  },
+  "folders": {
+    "game": [
+      {
+        "path": "{install}/game"
+      }
     ]
   },
   "saves": [
@@ -46,7 +85,9 @@
       "id": "main",
       "format": "ini",
       "file": [
-        { "path": "{data}/settings.ini" }
+        {
+          "path": "{data}/settings.ini"
+        }
       ]
     }
   ],
@@ -56,36 +97,102 @@
       "label": "Window mode",
       "group": "Display",
       "choices": [
-        { "label": "Borderless", "set": { "Settings/WindowMode": "0" } },
-        { "label": "Full screen", "set": { "Settings/WindowMode": "1" } },
-        { "label": "Windowed", "set": { "Settings/WindowMode": "2" } }
+        {
+          "label": "Borderless",
+          "set": {
+            "Settings/WindowMode": "0"
+          }
+        },
+        {
+          "label": "Full screen",
+          "set": {
+            "Settings/WindowMode": "1"
+          }
+        },
+        {
+          "label": "Windowed",
+          "set": {
+            "Settings/WindowMode": "2"
+          }
+        }
       ],
-      "defaults": { "Settings/WindowMode": "0" }
+      "defaults": {
+        "Settings/WindowMode": "0"
+      }
     },
     {
       "id": "vsync",
       "label": "VSync",
       "group": "Display",
       "choices": [
-        { "label": "On", "set": { "Settings/VSync": "1" } },
-        { "label": "Off", "set": { "Settings/VSync": "0" } }
+        {
+          "label": "On",
+          "set": {
+            "Settings/VSync": "1"
+          }
+        },
+        {
+          "label": "Off",
+          "set": {
+            "Settings/VSync": "0"
+          }
+        }
       ],
-      "defaults": { "Settings/VSync": "1" }
+      "defaults": {
+        "Settings/VSync": "1"
+      }
     },
     {
       "id": "frame_cap",
       "label": "Frame cap",
       "group": "Display",
       "choices": [
-        { "label": "None", "set": { "Settings/FrameCap": "0" } },
-        { "label": "30", "set": { "Settings/FrameCap": "30" } },
-        { "label": "45", "set": { "Settings/FrameCap": "45" } },
-        { "label": "60", "set": { "Settings/FrameCap": "60" } },
-        { "label": "120", "set": { "Settings/FrameCap": "120" } },
-        { "label": "144", "set": { "Settings/FrameCap": "144" } },
-        { "label": "240", "set": { "Settings/FrameCap": "240" } }
+        {
+          "label": "None",
+          "set": {
+            "Settings/FrameCap": "0"
+          }
+        },
+        {
+          "label": "30",
+          "set": {
+            "Settings/FrameCap": "30"
+          }
+        },
+        {
+          "label": "45",
+          "set": {
+            "Settings/FrameCap": "45"
+          }
+        },
+        {
+          "label": "60",
+          "set": {
+            "Settings/FrameCap": "60"
+          }
+        },
+        {
+          "label": "120",
+          "set": {
+            "Settings/FrameCap": "120"
+          }
+        },
+        {
+          "label": "144",
+          "set": {
+            "Settings/FrameCap": "144"
+          }
+        },
+        {
+          "label": "240",
+          "set": {
+            "Settings/FrameCap": "240"
+          }
+        }
       ],
-      "defaults": { "Settings/FrameCap": "0" }
+      "defaults": {
+        "Settings/FrameCap": "0"
+      }
     },
     {
       "id": "upscaler",
@@ -93,68 +200,154 @@
       "help": "DLSS, FSR 2 and STP are in the game's own options, where it shows which your PC supports.",
       "group": "Display",
       "choices": [
-        { "label": "Off", "set": { "Settings/Upscaler": "0" } },
-        { "label": "Auto", "set": { "Settings/Upscaler": "5" } },
-        { "label": "FSR 1", "set": { "Settings/Upscaler": "1" } }
+        {
+          "label": "Off",
+          "set": {
+            "Settings/Upscaler": "0"
+          }
+        },
+        {
+          "label": "Auto",
+          "set": {
+            "Settings/Upscaler": "5"
+          }
+        },
+        {
+          "label": "FSR 1",
+          "set": {
+            "Settings/Upscaler": "1"
+          }
+        }
       ],
-      "defaults": { "Settings/Upscaler": "0" }
+      "defaults": {
+        "Settings/Upscaler": "0"
+      }
     },
     {
       "id": "texture_upscaling",
       "label": "Texture upscaling",
       "group": "Display",
       "choices": [
-        { "label": "Off", "set": { "Settings/TextureQuality": "0" } },
-        { "label": "2x", "set": { "Settings/TextureQuality": "1" } },
-        { "label": "4x", "set": { "Settings/TextureQuality": "2" } }
+        {
+          "label": "Off",
+          "set": {
+            "Settings/TextureQuality": "0"
+          }
+        },
+        {
+          "label": "2x",
+          "set": {
+            "Settings/TextureQuality": "1"
+          }
+        },
+        {
+          "label": "4x",
+          "set": {
+            "Settings/TextureQuality": "2"
+          }
+        }
       ],
-      "defaults": { "Settings/TextureQuality": "0" }
+      "defaults": {
+        "Settings/TextureQuality": "0"
+      }
     },
     {
       "id": "field_of_view",
       "label": "Field of view",
       "help": "60 is the original.",
       "group": "Display",
-      "slider": { "key": "Settings/FieldOfView", "min": 50, "max": 90, "step": 5, "format": "%d" },
-      "defaults": { "Settings/FieldOfView": "60" }
+      "slider": {
+        "key": "Settings/FieldOfView",
+        "min": 50,
+        "max": 90,
+        "step": 5,
+        "format": "%d"
+      },
+      "defaults": {
+        "Settings/FieldOfView": "60"
+      }
     },
     {
       "id": "brightness",
       "label": "Brightness",
       "group": "Display",
-      "slider": { "key": "Settings/Brightness", "min": 0, "max": 1, "step": 0.05, "format": "%.2f" },
-      "defaults": { "Settings/Brightness": "0.5" }
+      "slider": {
+        "key": "Settings/Brightness",
+        "min": 0,
+        "max": 1,
+        "step": 0.05,
+        "format": "%.2f"
+      },
+      "defaults": {
+        "Settings/Brightness": "0.5"
+      }
     },
     {
       "id": "music",
       "label": "Music volume",
       "group": "Audio",
-      "slider": { "key": "Settings/MusicLevel", "min": 0, "max": 1, "step": 0.05, "format": "%.2f" },
-      "defaults": { "Settings/MusicLevel": "1" }
+      "slider": {
+        "key": "Settings/MusicLevel",
+        "min": 0,
+        "max": 1,
+        "step": 0.05,
+        "format": "%.2f"
+      },
+      "defaults": {
+        "Settings/MusicLevel": "1"
+      }
     },
     {
       "id": "effects",
       "label": "Effects volume",
       "group": "Audio",
-      "slider": { "key": "Settings/EffectsLevel", "min": 0, "max": 1, "step": 0.05, "format": "%.2f" },
-      "defaults": { "Settings/EffectsLevel": "1" }
+      "slider": {
+        "key": "Settings/EffectsLevel",
+        "min": 0,
+        "max": 1,
+        "step": 0.05,
+        "format": "%.2f"
+      },
+      "defaults": {
+        "Settings/EffectsLevel": "1"
+      }
     },
     {
       "id": "voices",
       "label": "Voice volume",
       "group": "Audio",
-      "slider": { "key": "Settings/VoiceLevel", "min": 0, "max": 1, "step": 0.05, "format": "%.2f" },
-      "defaults": { "Settings/VoiceLevel": "1" }
+      "slider": {
+        "key": "Settings/VoiceLevel",
+        "min": 0,
+        "max": 1,
+        "step": 0.05,
+        "format": "%.2f"
+      },
+      "defaults": {
+        "Settings/VoiceLevel": "1"
+      }
     },
     {
       "id": "subtitles",
       "label": "Subtitles",
       "group": "Audio",
       "choices": [
-        { "label": "On", "set": { "Settings/Subtitles": "1" } },
-        { "label": "Off", "set": { "Settings/Subtitles": "0" } }
+        {
+          "label": "On",
+          "set": {
+            "Settings/Subtitles": "1"
+          }
+        },
+        {
+          "label": "Off",
+          "set": {
+            "Settings/Subtitles": "0"
+          }
+        }
       ],
-      "defaults": { "Settings/Subtitles": "1" }
+      "defaults": {
+        "Settings/Subtitles": "1"
+      }
     },
     {
       "id": "language",
@@ -162,43 +355,117 @@
       "help": "Only the languages your copy has text for are used; any other falls back to English.",
       "group": "Gameplay",
       "choices": [
-        { "label": "English", "set": { "Settings/Language": "en-us" } },
-        { "label": "Deutsch", "set": { "Settings/Language": "de-de" } },
-        { "label": "Español", "set": { "Settings/Language": "es-es" } },
-        { "label": "Français", "set": { "Settings/Language": "fr-fr" } },
-        { "label": "Italiano", "set": { "Settings/Language": "it-it" } },
-        { "label": "日本語", "set": { "Settings/Language": "ja-jp" } },
-        { "label": "한국어", "set": { "Settings/Language": "ko-kr" } },
-        { "label": "简体中文", "set": { "Settings/Language": "zh-cn" } }
+        {
+          "label": "English",
+          "set": {
+            "Settings/Language": "en-us"
+          }
+        },
+        {
+          "label": "Deutsch",
+          "set": {
+            "Settings/Language": "de-de"
+          }
+        },
+        {
+          "label": "Español",
+          "set": {
+            "Settings/Language": "es-es"
+          }
+        },
+        {
+          "label": "Français",
+          "set": {
+            "Settings/Language": "fr-fr"
+          }
+        },
+        {
+          "label": "Italiano",
+          "set": {
+            "Settings/Language": "it-it"
+          }
+        },
+        {
+          "label": "日本語",
+          "set": {
+            "Settings/Language": "ja-jp"
+          }
+        },
+        {
+          "label": "한국어",
+          "set": {
+            "Settings/Language": "ko-kr"
+          }
+        },
+        {
+          "label": "简体中文",
+          "set": {
+            "Settings/Language": "zh-cn"
+          }
+        }
       ],
-      "defaults": { "Settings/Language": "en-us" }
+      "defaults": {
+        "Settings/Language": "en-us"
+      }
     },
     {
       "id": "tutorials",
       "label": "Tutorials",
       "group": "Gameplay",
       "choices": [
-        { "label": "On", "set": { "Settings/Tutorials": "1" } },
-        { "label": "Off", "set": { "Settings/Tutorials": "0" } }
+        {
+          "label": "On",
+          "set": {
+            "Settings/Tutorials": "1"
+          }
+        },
+        {
+          "label": "Off",
+          "set": {
+            "Settings/Tutorials": "0"
+          }
+        }
       ],
-      "defaults": { "Settings/Tutorials": "1" }
+      "defaults": {
+        "Settings/Tutorials": "1"
+      }
     },
     {
       "id": "sensitivity",
       "label": "Look sensitivity",
       "group": "Gameplay",
-      "slider": { "key": "Settings/Sensitivity", "min": 0, "max": 1, "step": 0.05, "format": "%.2f" },
-      "defaults": { "Settings/Sensitivity": "0.5" }
+      "slider": {
+        "key": "Settings/Sensitivity",
+        "min": 0,
+        "max": 1,
+        "step": 0.05,
+        "format": "%.2f"
+      },
+      "defaults": {
+        "Settings/Sensitivity": "0.5"
+      }
     },
     {
       "id": "invert_y",
       "label": "Invert Y",
       "group": "Gameplay",
       "choices": [
-        { "label": "Off", "set": { "Settings/InvertY": "0" } },
-        { "label": "On", "set": { "Settings/InvertY": "1" } }
+        {
+          "label": "Off",
+          "set": {
+            "Settings/InvertY": "0"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "Settings/InvertY": "1"
+          }
+        }
       ],
-      "defaults": { "Settings/InvertY": "0" }
+      "defaults": {
+        "Settings/InvertY": "0"
+      }
     }
   ],
   "system": {

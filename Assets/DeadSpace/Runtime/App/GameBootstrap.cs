@@ -93,6 +93,12 @@ namespace DeadSpace.App
 
         private void Awake()
         {
+            // Started only for RecompLauncher's setup step: it has already done its work and Unity is quitting.
+            if (LauncherPrepare.Active)
+            {
+                enabled = false;
+                return;
+            }
             DontDestroyOnLoad(gameObject);
             _document = GetComponent<UIDocument>();
             // Controller button icons for every prompt (<sprite> tags in the UI's text).
@@ -111,6 +117,7 @@ namespace DeadSpace.App
 
         private void Start()
         {
+            if (LauncherPrepare.Active) return;
             UseLauncherGameFile();
             if (_locator.ValidateSaved().IsValid)
                 OnGameDataReady();
@@ -126,6 +133,8 @@ namespace DeadSpace.App
         {
             var path = LauncherGameFile(System.Environment.GetCommandLineArgs());
             if (path == null) return;
+            // A folder: the copy RecompLauncher's setup step kept there (LauncherPrepare).
+            if (System.IO.Directory.Exists(path)) path = LauncherPrepare.KeptCopy(path) ?? path;
             var result = _locator.TryUseGameFile(path);
             if (!result.IsValid) UnityEngine.Debug.LogWarning($"[Launcher] --game {path}: {result.Message}");
         }

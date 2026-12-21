@@ -216,6 +216,9 @@ namespace DeadSpace.Gameplay.Enemies
         {
             if (IsDead) return;
             IsDead = true;
+            // Read before Died: every brain ends its stasis as it dies.
+            var stasis = GetComponent<Stasis>();
+            var inStasis = stasis != null && stasis.IsActive;
             foreach (var zone in _zones.Values) SetHitboxes(zone, false);
             Died?.Invoke();
             // The brain has just started its death clip: the body is taken out of the world that long plus
@@ -224,7 +227,7 @@ namespace DeadSpace.Gameplay.Enemies
             var animator = GetComponentInChildren<DeadSpace.Animation.CharacterAnimator>();
             var clip = animator != null && animator.Set != null && animator.CurrentClip != null ? animator.Set.IndexOf(animator.CurrentClip) : -1;
             _deathSequenceSeconds = clip >= 0 ? animator.Set.LengthOf(clip) : 0f;
-            GameStats.ReportKill(this);
+            GameStats.ReportKill(this, inStasis);
         }
 
         /// <summary>How long a dead necromorph lies once its death clip is over before the original removes it (Tweaks 0x428, ms).</summary>

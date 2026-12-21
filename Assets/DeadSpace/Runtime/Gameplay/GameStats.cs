@@ -37,11 +37,8 @@ namespace DeadSpace.Gameplay
 
         public static void ReportPregnantKilledWhole() => PregnantKilledWhole?.Invoke();
 
-        public static void ReportKill(NecromorphBody body)
-        {
-            var stasis = body.GetComponent<Stasis>();
-            Killed?.Invoke(body.Kind, body.LastSource, stasis != null && stasis.IsActive);
-        }
+        /// <summary>A necromorph died; <paramref name="inStasis"/> is read before its death ends the stasis.</summary>
+        public static void ReportKill(NecromorphBody body, bool inStasis) => Killed?.Invoke(body.Kind, body.LastSource, inStasis);
 
         public static void ReportSever(NecromorphBody body, BodyZone zone) => Severed?.Invoke(body.Kind, zone, body.LastSource);
 
