@@ -106,6 +106,55 @@ namespace DeadSpace.Gameplay.Camera
         /// </summary>
         public Vector3 GunOffset { get; set; }
 
+        /// <summary>
+        /// The ripper's or corer's node its close view rides (null with any other weapon, or none in hand). CameraSourceWeapon::update
+        /// / Weapon::getCameraVectors: the view is placed from it afresh every frame, unsmoothed, so it moves with the
+        /// gun through shots, reloads and flinches.
+        /// </summary>
+        public Transform GunNode { get; set; }
+
+        /// <summary><see cref="GunNode"/> is the ripper's: aiming rides it all along, not just while it runs.</summary>
+        public bool RidesRipper { get; set; }
+
+        /// <summary>
+        /// The ripper's blade is out, or the corer's beam (its alt fire) is on: the view closes in beside the ripper, or
+        /// right over the corer, first person (GameObjectPlayable state 4 → camera mode 14).
+        /// </summary>
+        public bool GunHolds { get; set; }
+
+        /// <summary>The ripper's close views, and the corer's, are wanted (Accessibility; on by default, as in the original).</summary>
+        public static bool RipperView = true, CorerView = true;
+
+        // WeaponRipper::getCameraOffset (Tweaks 0x288, 0x280, 0x284 aiming; 0x294, 0x28c, 0x290 holding), from the gun and
+        // turned with the aim. The original's space is right-handed: its -x is to the right.
+        private static readonly Vector3 RipperAimOffset = new(0.25f, 0.3f, -1.4f);
+        private static readonly Vector3 RipperHoldOffset = new(0.41f, -0.03f, -0.69f);
+        // WeaponCorer::getCameraOffset holding (Tweaks 0x2b0, 0x2a8, 0x2ac).
+        private static readonly Vector3 CorerHoldOffset = new(0f, 0.3f, 0.11f);
+        // CameraController::setModeInterp's 500 ms, eased at both ends (AnimTimer::getValueSmooth).
+        private const float RipperBlendSeconds = 0.5f;
+        private float _ripperAimBlend;
+        private float _gunHoldBlend;
+        // Which gun the hold view was last for, kept for the way back out.
+        private bool _heldRipper = true;
+        // The boom was at its full length last frame, no wall holding it in.
+        private bool _boomFull;
+        // The gun's place against the target, kept for the way back out.
+        private Vector3 _gunAt;
+
+        /// <summary>
+        /// Where the ripper sits against his feet when aimed at a pitch (degrees, down positive), fitted to his aim pose:
+        /// stands in for the gun when the player has turned the aim kick off (Accessibility).
+        /// </summary>
+        private static Vector3 RipperRest(float pitch) => new(0.32f,
+            1.2f - 0.0075f * pitch - 0.00002f * pitch * pitch,
+            0.44f + 0.0016f * pitch - 0.000064f * pitch * pitch);
+
+        /// <summary>The same for the corer.</summary>
+        private static Vector3 CorerRest(float pitch) => new(0.344f,
+            1.07f - 0.00197f * pitch + 0.0000127f * pitch * pitch,
+            0.094f + 0.00008f * pitch - 0.0000217f * pitch * pitch);
+
         /// <summary>The aim view kicks with the gun (Accessibility; on by default, as in the original).</summary>
         public static bool GunKick = true;
 
@@ -415,7 +464,8 @@ namespace DeadSpace.Gameplay.Camera
             var t = Mathf.SmoothStep(0, 1, _aimBlend);
             var height = Mathf.Lerp(explore.height, aim.height, t);
             _side = Mathf.MoveTowards(_side, OnLeftShoulder ? -1f : 1f, ShoulderSwapRate * dt);
-            var shoulder = Mathf.Lerp(explore.shoulder, aim.shoulder, t) * (Mathf.SmoothStep(0f, 1f, (_side + 1f) * 0.5f) * 2f - 1f);
+            var side = Mathf.SmoothStep(0f, 1f, (_side + 1f) * 0.5f) * 2f - 1f;
+            var shoulder = Mathf.Lerp(explore.shoulder, aim.shoulder, t) * side;
             var distance = Mathf.Lerp(explore.distance, aim.distance, t);
             var running = IsRunning && !IsAiming;
             var goal = running ? DementiaFov ? DementiaRunFov : RunZoomOut ? RunFov : DefaultFieldOfView : DefaultFieldOfView;
@@ -428,6 +478,26 @@ namespace DeadSpace.Gameplay.Camera
             var pivot = _target.position + _frameUp * height + GunOffset * t;
             var shoulderPoint = pivot + YawRotation * Vector3.right * shoulder;
             var desired = shoulderPoint - rotation * Vector3.forward * distance;
+            _ripperAimBlend = Mathf.MoveTowards(_ripperAimBlend, GunNode != null && RidesRipper ? 1f : 0f, dt / RipperBlendSeconds);
+            if (GunNode != null && GunNode.gameObject.activeInHierarchy)
+            {
+                if (GunHolds) _heldRipper = RidesRipper;
+                if (GunKick) _gunAt = _target.InverseTransformPoint(GunNode.position);
+                else
+                {
+                    // The gun changes hands with the shoulder, so the view goes to its other side with it.
+                    var rest = RidesRipper ? RipperRest(_pitch) : CorerRest(_pitch);
+                    rest.x *= side;
+                    _gunAt = _target.InverseTransformPoint(_target.position + YawRotation * rest);
+                }
+            }
+            if (_ripperAimBlend > 0f)
+            {
+                var offset = RipperAimOffset;
+                offset.x *= side;
+                desired = Vector3.Lerp(desired, _target.TransformPoint(_gunAt) + rotation * offset,
+                    t * Mathf.SmoothStep(0f, 1f, _ripperAimBlend));
+            }
 
             // Keep the camera on the near side of walls, checking pivot → shoulder → camera.
             shoulderPoint = Unblocked(pivot, shoulderPoint);
@@ -435,11 +505,32 @@ namespace DeadSpace.Gameplay.Camera
             var full = boom.magnitude;
             var allowed = full > 1e-4f ? ClearDistance(shoulderPoint, boom / full, full) : 0f;
             // Pull in at once so walls never come between, but let go gently so it doesn't jump back and forth.
-            _boomLength = _boomLength < 0f || allowed < _boomLength ? allowed : Mathf.MoveTowards(_boomLength, allowed, releaseSpeed * dt);
+            // With the ripper the boom also changes length as the gun moves: with no wall in the way, now or just before,
+            // the view keeps up with it.
+            var clearOfWalls = allowed >= full - 1e-4f;
+            var followsGun = _ripperAimBlend > 0f && clearOfWalls && _boomFull;
+            _boomLength = _boomLength < 0f || allowed < _boomLength || followsGun ? allowed : Mathf.MoveTowards(_boomLength, allowed, releaseSpeed * dt);
+            _boomFull = clearOfWalls && _boomLength >= full - 1e-4f;
             var position = full > 1e-4f ? shoulderPoint + boom / full * _boomLength : desired;
             // Nor inside a doorway's wall thickness while the player is outside it (see CameraVolumes).
             position = CameraVolumes.KeepOut(pivot, shoulderPoint, position, rotation * Vector3.forward, SurfaceGap);
             position = InFrontOfSurfaces(pivot, shoulderPoint, position);
+
+            _gunHoldBlend = Mathf.MoveTowards(_gunHoldBlend, GunHolds ? 1f : 0f, dt / RipperBlendSeconds);
+            if (_gunHoldBlend > 0f)
+            {
+                var hold = _heldRipper ? RipperHoldOffset : CorerHoldOffset;
+                hold.x *= side;
+                var beside = _target.TransformPoint(_gunAt) + rotation * hold;
+                var reach = beside - pivot;
+                var length = reach.magnitude;
+                // Only a wall there, or within the gap past it, keeps it from its place.
+                if (length > 1e-4f)
+                    beside = pivot + reach / length * Mathf.Clamp(
+                        ClearDistance(pivot, reach / length, length + SurfaceGap) - SurfaceGap, 0f, length);
+                if (Blocked(pivot, beside, out var clear)) beside = clear;
+                position = Vector3.Lerp(position, beside, Mathf.SmoothStep(0f, 1f, _gunHoldBlend));
+            }
 
             transform.SetPositionAndRotation(position, rotation);
         }

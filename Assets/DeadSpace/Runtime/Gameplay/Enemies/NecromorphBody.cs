@@ -97,6 +97,13 @@ namespace DeadSpace.Gameplay.Enemies
         /// <summary>What dealt the latest hit.</summary>
         public DamageSource LastSource { get; private set; }
 
+        /// <summary>
+        /// Whether a weapon other than the plasma saw, or a blast, has hit it (GameObjectBrute::preDamageReceived clears
+        /// its flag for those, the plasma cutter included). Hits with no weapon behind them (a stomp, a thrown prop)
+        /// and stasis don't count.
+        /// </summary>
+        public bool HurtByOtherWeapons { get; private set; }
+
         /// <summary>Where the latest hit landed (for brains that care which part of a zone was struck).</summary>
         public Vector3 LastHitPoint { get; private set; }
 
@@ -166,6 +173,14 @@ namespace DeadSpace.Gameplay.Enemies
             }
         }
 
+        /// <summary>
+        /// How fast this one plays its clips (GameObjectNecromorph's constructor, +0x17c): 0.85 to 1.15, drawn once as it
+        /// is made, so no two move in step. A brute's (types 0x19, 0x1a) and the boss's stay at 1. ai::Action::setAnim
+        /// gives it to every clip but a grapple's.
+        /// </summary>
+        public float ClipRate => _clipRate ??= Kind == EnemyKind.Brute ? 1f : UnityEngine.Random.Range(0.85f, 1.15f);
+        private float? _clipRate;
+
         /// <summary>Hits do nothing to it while this is set.</summary>
         public bool Invincible { get; set; }
 
@@ -194,6 +209,8 @@ namespace DeadSpace.Gameplay.Enemies
             if (core != null && core != zone) core.Health -= damage * zone.Definition.CoreDamageScale;
             LastHitPoint = hit.Point;
             LastSource = hit.Source;
+            HurtByOtherWeapons |= hit.Source is DamageSource.PlasmaCutter or DamageSource.Ripper or DamageSource.LineGun
+                or DamageSource.Corer or DamageSource.PulseRifle or DamageSource.Explosion or DamageSource.ExplosiveCan;
             Damaged?.Invoke(zoneId, amount);
 
             // A hit can end the zone another way first (the exploder's sack going up where it hangs).
@@ -226,7 +243,7 @@ namespace DeadSpace.Gameplay.Enemies
             _diedAt = Time.time;
             var animator = GetComponentInChildren<DeadSpace.Animation.CharacterAnimator>();
             var clip = animator != null && animator.Set != null && animator.CurrentClip != null ? animator.Set.IndexOf(animator.CurrentClip) : -1;
-            _deathSequenceSeconds = clip >= 0 ? animator.Set.LengthOf(clip) : 0f;
+            _deathSequenceSeconds = clip >= 0 ? animator.Set.LengthOf(clip) / Mathf.Max(0.01f, animator.Speed) : 0f;
             GameStats.ReportKill(this, inStasis);
         }
 
@@ -282,8 +299,9 @@ namespace DeadSpace.Gameplay.Enemies
             }
             SetHitboxes(zone, false);
             HideSubmesh(zone);
-            Severed?.Invoke(zone.Definition.Zone);
+            // Reported before Severed: a brain that dies of the loss ends its grapple there.
             GameStats.ReportSever(this, zone.Definition.Zone);
+            Severed?.Invoke(zone.Definition.Zone);
         }
 
         private void HideSubmesh(Zone zone)

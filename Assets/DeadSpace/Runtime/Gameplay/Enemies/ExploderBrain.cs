@@ -20,13 +20,21 @@ namespace DeadSpace.Gameplay.Enemies
     [RequireComponent(typeof(CharacterController))]
     public sealed class ExploderBrain : MonoBehaviour, IStompable
     {
-        // The walk and crawl are slow (the clips' foot travel); it doesn't run at Isaac like a slasher.
-        [SerializeField] private float walkSpeed = 1.3f;
-        [SerializeField] private float crawlSpeed = 0.8f;
+        // ActionDecideExploder::startChasePlayer: each clip's own travel (1.162, 1.779, 0.614 m/s in exploder.m3g) times
+        // 1.5 (Tweaks 0x658, 0x660, 0x65c).
+        [SerializeField] private float walkSpeed = 1.743f;
+        [SerializeField] private float runSpeed = 2.668f;
+        [SerializeField] private float crawlSpeed = 0.922f;
         [SerializeField] private float turnSpeed = 240f;
         [SerializeField] private float aggroRange = 20f;
         [SerializeField] private float gravity = 20f;
         [SerializeField] private Vector2 ambientInterval = new(3f, 7f);
+
+        // ActionChasePlayer: it runs if he is farther off than this (0x68c) as a chase starts, or at one of the looks it
+        // takes every 4 s; once running it runs until the chase ends, however near he gets.
+        private const float RunBeyond = 8f, RunCheckSeconds = 4f;
+        private bool _running;
+        private float _runCheckIn;
 
         private const float AttackRange = 2f;
         private const float CrawlAttackRange = 1.4f;
@@ -36,7 +44,6 @@ namespace DeadSpace.Gameplay.Enemies
         // HitEvent::initExplosion from GameObjectExploder::explode: 100 at the sack, 2.5 m across (Tweaks 0x6d4).
         private const float BlastDamage = 100f;
         private const float BlastRadius = 2.5f;
-        private const float HitReactionCooldown = 1.2f;
 
         private enum State { Idle, Chase, Attack, React, Spawn, Dead }
 
@@ -56,7 +63,6 @@ namespace DeadSpace.Gameplay.Enemies
         private bool _sackAttack;
         private float _attackDamage;
         private float _verticalSpeed;
-        private float _reactionCooldown;
         private float _ambientTimer;
 
         public bool IsUber { get; set; }
@@ -133,9 +139,8 @@ namespace DeadSpace.Gameplay.Enemies
         {
             if (_animator == null || _state == State.Dead) return;
             var timeScale = _stasis != null ? _stasis.TimeScale : 1f;
-            _animator.Speed = timeScale;
+            _animator.Speed = timeScale * _body.ClipRate;
             var dt = Time.deltaTime * timeScale;
-            _reactionCooldown -= dt;
             UpdateAmbient(dt);
             if (_state != State.Attack) AttackSlots.Free(this);
 
@@ -162,7 +167,11 @@ namespace DeadSpace.Gameplay.Enemies
                             FaceTowards(_target.transform.position, dt);
                         }
                     }
-                    else MoveTowards(_target.transform.position, dt);
+                    else
+                    {
+                        UpdateRun(dt);
+                        MoveTowards(_target.transform.position, dt);
+                    }
                     break;
                 case State.Attack:
                     ApplyGravity(dt);
@@ -191,7 +200,9 @@ namespace DeadSpace.Gameplay.Enemies
                     _animator.Play(_crawling ? ExploderRig.Clips.CrawlIdle : ExploderRig.Clips.Idle, 0.2f);
                     break;
                 case State.Chase:
-                    _animator.Play(_crawling ? ExploderRig.Clips.Crawl : ExploderRig.Clips.Walk, 0.2f);
+                    _runCheckIn = RunCheckSeconds;
+                    _running = ShouldRun();
+                    _animator.Play(ChaseClip(), 0.2f);
                     break;
                 case State.Attack:
                     _attackLanded = false;
@@ -272,8 +283,7 @@ namespace DeadSpace.Gameplay.Enemies
             }
             if (_state is State.Spawn) return;
             if (_state == State.Idle) Enter(State.Chase);
-            if (_state is State.Attack or State.React || _reactionCooldown > 0f) return;
-            _reactionCooldown = HitReactionCooldown;
+            // Every hit staggers it afresh, mid-swing too: no limit on its reactions (Tweaks 0x98c, 0x990: -1).
             _sounds?.PlayAttached(ExploderRig.Sounds.Hit, transform);
             _state = State.React;
             _animator.Play(_crawling ? ExploderRig.Clips.HitCrawling : ExploderRig.Clips.HitTorso, 0.1f, restart: true);
@@ -318,7 +328,7 @@ namespace DeadSpace.Gameplay.Enemies
             }
             _state = State.Dead;
             if (_stasis != null) _stasis.End();
-            _animator.Speed = 1f;
+            _animator.Speed = _body.ClipRate;
             _sounds?.PlayAttached(ExploderRig.Sounds.Death, transform);
             _animator.Play(_crawling ? ExploderRig.Clips.CrawlDeath : ExploderRig.Clips.Death, 0.1f, restart: true);
             _controller.enabled = false;
@@ -336,13 +346,28 @@ namespace DeadSpace.Gameplay.Enemies
 
         private bool OnSameLevel => Mathf.Abs(_target.transform.position.y - transform.position.y) < 1.5f;
 
+        /// <summary>Every 4 s of a chase, a walking one starts to run if he is far enough off (canRun: on its leg).</summary>
+        private void UpdateRun(float dt)
+        {
+            _runCheckIn -= dt;
+            if (_runCheckIn > 0f) return;
+            _runCheckIn = RunCheckSeconds;
+            if (_running || !ShouldRun()) return;
+            _running = true;
+            _animator.Play(ChaseClip(), 0.2f);
+        }
+
+        private bool ShouldRun() => !_crawling && TargetAlive && Distance() > RunBeyond;
+
+        private string ChaseClip() => _crawling ? ExploderRig.Clips.Crawl : _running ? ExploderRig.Clips.Run : ExploderRig.Clips.Walk;
+
         private void MoveTowards(Vector3 destination, float dt)
         {
             var goal = _path.Steer(transform.position, destination, dt);
             var direction = goal - transform.position;
             direction.y = 0f;
             if (direction.sqrMagnitude > 1e-4f) FaceTowards(goal, dt);
-            var move = direction.sqrMagnitude > 1e-4f ? transform.forward * (_crawling ? crawlSpeed : walkSpeed) : Vector3.zero;
+            var move = direction.sqrMagnitude > 1e-4f ? transform.forward * ((_crawling ? crawlSpeed : _running ? runSpeed : walkSpeed) * _body.ClipRate) : Vector3.zero; // its clips carry it, as fast as they play
             _verticalSpeed = _controller.isGrounded ? -1f : _verticalSpeed - gravity * dt;
             _controller.Move((move + Vector3.up * _verticalSpeed) * dt);
         }

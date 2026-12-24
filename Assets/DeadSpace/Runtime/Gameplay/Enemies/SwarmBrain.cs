@@ -109,7 +109,7 @@ namespace DeadSpace.Gameplay.Enemies
         {
             if (_state == State.Dead) return;
             var timeScale = _stasis != null ? _stasis.TimeScale : 1f;
-            _animator.Speed = timeScale * (_state == State.Run ? _pace : 1f);
+            _animator.Speed = timeScale * (_state == State.Run ? _pace : _body.ClipRate);
             var dt = Time.deltaTime * timeScale;
             _ambientIn -= dt;
             if (_ambientIn <= 0f && _state != State.Attached)

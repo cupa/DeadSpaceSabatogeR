@@ -5,10 +5,11 @@ using UnityEngine;
 namespace DeadSpace.Gameplay.Weapons
 {
     /// <summary>
-    /// The ripper (WeaponRipper). Fire sends a spinning blade out along the aim line: it rides to the first thing
-    /// the line meets, stopping 0.2 m short (updateBlade's sweep, Tweaks 0xa40), up to 12 m out (0xa44), and grinds
-    /// whatever it touches every 200 ms (0xa50) until its time is up. Alt mode throws the blade instead
-    /// (GameObjectProjectileRipperBlade): it flies on, cutting through what it meets, until it hits a wall.
+    /// The ripper (WeaponRipper). Fire sends a spinning blade out, tethered to the gun: it makes for the point 5 m down
+    /// the aim line, or the first thing on it (onSetWorldTransform), but has a place of its own in the world and only
+    /// 12 m/s to get there (updateBlade, Tweaks 0xa44), so it drags behind as the aim swings, stops at what it runs
+    /// into on the way, slides along it and grinds it every 200 ms (0xa50) until its time is up. Alt mode throws the
+    /// blade instead (GameObjectProjectileRipperBlade): it flies on, cutting through what it meets, until it hits a wall.
     /// </summary>
     internal sealed class RipperAction : WeaponAction
     {
@@ -18,16 +19,24 @@ namespace DeadSpace.Gameplay.Weapons
         private const string StopSound = "deadspace/ripper/stop";
         private const string HitFleshSound = "deadspace/ripper_blade/hit_flesh";
         private const string HitOtherSound = "deadspace/ripper_blade/hit_other";
-        private const float Standoff = 0.2f;
-        private const float BladeRadius = 0.2f;
+        // onSetWorldTransform: how far out the gun holds it.
+        private const float Tether = 5f;
+        private const float BladeRadius = 0.2f; // Tweaks 0xa40
+        private const float BladeSpeed = 12f; // 0xa44, m/s
+        // Nearer its goal than this (squared) it eases in: its step is then a share of what is left, not a length.
+        private const float EaseWithinSq = 0.1f;
+        // It bounces this many radii off what it runs into, or one if that would put it behind something.
+        private const float Bounce = 1.5f;
+        // updateBlade steps with the original's frames and, bouncing off by a set distance each time, only grinds
+        // steadily at a phone's rate (at more it loses touch between bites and bites at every return). So it is stepped
+        // at that rate here and drawn in between.
+        private const float Step = 1f / 30f;
 
         private readonly Renderer _gunBlade;
         private GameObject _blade;
         private float _remaining;
-        // How far out the blade has come: it leaves the gun and travels out at 12 m a second (updateBlade: elapsed
-        // time times Tweaks 0xa44), not appearing at the end of its reach.
-        private const float BladeOutSpeed = 12f;
-        private float _reach;
+        private Vector3 _at, _from;
+        private float _stepTime;
         private float _biteIn;
         private SoundHandle _spin;
         private readonly RaycastHit[] _hits = new RaycastHit[16];
@@ -49,7 +58,8 @@ namespace DeadSpace.Gameplay.Weapons
         private void Hold(Transform muzzle)
         {
             _blade = MakeBlade("RipperBlade", muzzle.position);
-            _reach = 0f;
+            _at = _from = muzzle.position;
+            _stepTime = 0f;
             _remaining = Weapon.Stats.Duration;
             _biteIn = 0f;
             if (_gunBlade != null) _gunBlade.enabled = false;
@@ -68,9 +78,9 @@ namespace DeadSpace.Gameplay.Weapons
                 definition.TickInterval, cuts: false, (s, hit) =>
                 {
                     Context.Sounds?.Play(HitOtherSound, hit.point);
-            shot.Source = DamageSource.Ripper;
                     Object.Destroy(s.gameObject);
                 });
+            shot.Source = DamageSource.Ripper;
             shot.Bit += point => Context.Sounds?.Play(HitFleshSound, point);
             if (Context.Sounds != null) Context.Sounds.PlayAttached(SpinSound, blade.transform);
         }
@@ -103,42 +113,93 @@ namespace DeadSpace.Gameplay.Weapons
                 return;
             }
 
-            // Out along the aim line to the first thing it meets, held a little short of it.
             var origin = muzzle.position;
             var direction = AimDirection(muzzle, aimPoint);
-            var range = Weapon.Definition.Range;
-            Collider touched = null;
-            var hitPoint = Vector3.zero;
-            var hitNormal = -direction;
-            var distance = range;
-            var count = Physics.SphereCastNonAlloc(origin, BladeRadius, direction, _hits, range, Context.HitMask,
-                QueryTriggerInteraction.Ignore);
-            for (var i = 0; i < count; i++)
+            var goal = Physics.Raycast(origin, direction, out var ahead, Tether, Context.HitMask, QueryTriggerInteraction.Ignore)
+                ? ahead.point
+                : origin + direction * Tether;
+            for (_stepTime += dt; _stepTime >= Step; _stepTime -= Step)
             {
-                if (_hits[i].distance >= distance || _hits[i].distance <= 0f) continue;
-                distance = _hits[i].distance;
-                touched = _hits[i].collider;
-                hitPoint = _hits[i].point;
-                hitNormal = _hits[i].normal;
+                _from = _at;
+                MoveBlade(goal);
             }
-            var place = touched != null ? Mathf.Max(0f, distance - Standoff) : range;
-            _reach = Mathf.Min(_reach + BladeOutSpeed * dt, range);
-            var reached = _reach >= place;
-            place = Mathf.Min(place, _reach);
-            _blade.transform.SetPositionAndRotation(origin + direction * place, Quaternion.LookRotation(direction, Vector3.up));
+            _blade.transform.SetPositionAndRotation(Vector3.Lerp(_from, _at, _stepTime / Step), Quaternion.LookRotation(direction, Vector3.up));
+        }
 
-            // It cuts only once it has come out as far as what it meets.
-            _biteIn -= dt;
-            if (touched == null || !reached || _biteIn > 0f) return;
+        /// <summary>WeaponRipper::updateBlade: one step straight towards <paramref name="goal"/>, or up to what is in the way.</summary>
+        private void MoveBlade(Vector3 goal)
+        {
+            var toGoal = goal - _at;
+            if (toGoal.sqrMagnitude > EaseWithinSq) toGoal.Normalize();
+            var step = toGoal * (BladeSpeed * Step);
+            var next = _at + step;
+            if (!Sweep(step, out var touched, out var point, out var normal))
+            {
+                // Clear of everything it bites the moment it touches something again.
+                _biteIn = 0f;
+                _at = next;
+                return;
+            }
+
+            var bounced = point + normal * (BladeRadius * Bounce);
+            _at = Physics.Linecast(_at, bounced, Context.HitMask, QueryTriggerInteraction.Ignore) ? point + normal * BladeRadius : bounced;
+            _biteIn -= Step;
+            if (_biteIn > 1e-4f) return;
             _biteIn = Weapon.Definition.TickInterval;
+            var into = next - _at;
+            into = into.sqrMagnitude > 1e-6f ? into.normalized : -normal;
             var target = WeaponContext.Target(touched);
             if (target != null)
             {
-                target.TakeHit(new HitInfo(Weapon.Stats.Damage, hitPoint, hitNormal, direction, touched, Vector3.zero, DamageSource.Ripper));
-                Context.Sounds?.Play(HitFleshSound, hitPoint);
+                target.TakeHit(new HitInfo(Weapon.Stats.Damage, point, normal, into, touched, Vector3.zero, DamageSource.Ripper));
+                Context.Sounds?.Play(HitFleshSound, point);
             }
-            else Context.Sounds?.Play(HitOtherSound, hitPoint);
-            Context.Impact(touched, hitPoint, hitNormal);
+            else Context.Sounds?.Play(HitOtherSound, point);
+            Context.Impact(touched, point, normal);
+        }
+
+        /// <summary>The first thing the blade's sphere meets over a step.</summary>
+        private bool Sweep(Vector3 step, out Collider touched, out Vector3 point, out Vector3 normal)
+        {
+            touched = null;
+            point = normal = Vector3.zero;
+            var length = step.magnitude;
+            if (length < 1e-5f) return false;
+            var along = step / length;
+            var nearest = float.MaxValue;
+            var count = Physics.SphereCastNonAlloc(_at, BladeRadius, along, _hits, length, Context.HitMask, QueryTriggerInteraction.Ignore);
+            for (var i = 0; i < count; i++)
+            {
+                var hit = _hits[i];
+                if (hit.distance <= 0f && !Touching(hit.collider, along, length, ref hit)) continue;
+                if (hit.distance >= nearest) continue;
+                nearest = hit.distance;
+                touched = hit.collider;
+                point = hit.point;
+                normal = hit.normal;
+            }
+            return touched != null;
+        }
+
+        /// <summary>
+        /// The cast says nothing of what the blade already overlaps (something that walked into it): there it touches the
+        /// nearest point of it, or what lies straight ahead on it if that can't be asked for or the middle is inside.
+        /// </summary>
+        private bool Touching(Collider collider, Vector3 along, float length, ref RaycastHit hit)
+        {
+            if (collider is not MeshCollider { convex: false })
+            {
+                var closest = collider.ClosestPoint(_at);
+                var away = _at - closest;
+                hit.point = closest;
+                hit.normal = away.sqrMagnitude > 1e-8f ? away.normalized : -along;
+                hit.distance = 0f;
+                return true;
+            }
+            if (!collider.Raycast(new Ray(_at, along), out var ahead, length + BladeRadius)) return false;
+            hit = ahead;
+            hit.distance = 0f;
+            return true;
         }
 
         public override void Stop()

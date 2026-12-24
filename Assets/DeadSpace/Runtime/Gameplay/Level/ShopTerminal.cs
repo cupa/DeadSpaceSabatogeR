@@ -115,17 +115,18 @@ namespace DeadSpace.Gameplay.Level
                 _sounds?.Play(StoreUseSound, transform.position);
                 _sounds?.Play(StoreOpenSound, transform.position);
                 Play("approach", loop: false);
-                PlayIsaac(StoreApproachClip);
+                PlayIsaac(StoreApproachClip, hold: true);
                 _player?.ViewCamera?.BlendTo(StoreCamera(), StoreCameraBlend);
                 _wait = ClipSeconds("approach");
             }
             else
             {
                 _sounds?.Play(BenchUseSound, transform.position);
-                PlayIsaac(BenchApproachClip);
+                PlayIsaac(BenchApproachClip, hold: true);
                 _player?.ViewCamera?.BlendTo(_view, CameraBlend);
                 _wait = CameraBlend + ScreenDelay;
             }
+            _waitingAtIt = false;
             _state = State.Engaging;
         }
 
@@ -169,10 +170,13 @@ namespace DeadSpace.Gameplay.Level
             switch (_state)
             {
                 case State.Engaging:
+                    // The bench's camera takes longer (1.8 s) than his approach (1.08 s): he goes on leaning on it,
+                    // rather than standing up and leaning in again as the screen opens.
+                    if (!_waitingAtIt && IsaacDone) WaitAtIt();
                     // The screen pauses the game: count in real time so the wait ends either way.
                     _wait -= Time.unscaledDeltaTime;
                     if (_wait > 0f) return;
-                    PlayIsaac(Type == Kind.Store ? StoreIdleClip : BenchIdleClip);
+                    if (!_waitingAtIt) WaitAtIt();
                     _state = State.InUse;
                     Used?.Invoke(this);
                     break;
@@ -235,6 +239,14 @@ namespace DeadSpace.Gameplay.Level
             else _isaacClip = clip;
         }
 
+        /// <summary>His approach is over: he waits at it (the looping clip) until it is left.</summary>
+        private void WaitAtIt()
+        {
+            _waitingAtIt = true;
+            PlayIsaac(Type == Kind.Store ? StoreIdleClip : BenchIdleClip);
+        }
+
+        private bool _waitingAtIt;
         private string _isaacClip;
 
         /// <summary>His clip is over, or held at its end (or he had none).</summary>

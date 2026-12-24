@@ -62,6 +62,12 @@ namespace DeadSpace.Gameplay.Weapons
         /// <summary>A held blade or beam is still out.</summary>
         public bool IsBusy => _action != null && _action.Busy;
 
+        /// <summary>The ripper's blade is out in front of the gun (WeaponRipper::isHolding), not thrown.</summary>
+        public bool HoldsBlade => _action is RipperAction && _action.Busy;
+
+        /// <summary>The corer's beam is running (WeaponCorer::isHolding), its alt fire.</summary>
+        public bool HoldsBeam => _action is CorerAction && _action.Busy;
+
         /// <summary>The weapon's laser sight.</summary>
         public LaserSight Sight { get; private set; }
 

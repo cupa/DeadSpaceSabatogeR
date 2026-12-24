@@ -18,9 +18,11 @@ namespace DeadSpace.Gameplay.Enemies
     [RequireComponent(typeof(CharacterController))]
     public sealed class SlasherBrain : MonoBehaviour, IStompable, IGrappler
     {
-        // Speeds match the authored clips (planted ankle / blade travel measured from AC_RUN and AC_CRAWL).
-        [SerializeField] private float runSpeed = 1.7f;
-        [SerializeField] private float crawlSpeed = 1.4f;
+        // ActionDecideSlasher::startChasePlayer (Tweaks 0x44c, 0x454, 0x450): its clips carry no travel, so these are
+        // metres a second.
+        [SerializeField] private float walkSpeed = 1.5f;
+        [SerializeField] private float runSpeed = 4f;
+        [SerializeField] private float crawlSpeed = 1f;
         [SerializeField] private float turnSpeed = 360f;
         [SerializeField] private float aggroRange = 20f;
         [SerializeField] private float attackRange = 1.6f;
@@ -29,10 +31,15 @@ namespace DeadSpace.Gameplay.Enemies
         [SerializeField] private float attackDamage = 15f;
         [SerializeField, Range(0, 1)] private float attackHitPoint = 0.45f; // used only if a clip has no damage window
         [SerializeField] private float attackArcDegrees = 70f;
-        [SerializeField] private float hitReactionCooldown = 1f;
         [SerializeField] private float gravity = 20f;
         [SerializeField] private float fallOutDepth = 50f;
         [SerializeField] private Vector2 ambientInterval = new(4f, 9f);
+
+        // ActionChasePlayer: it runs if he is farther off than this (0x480) as a chase starts, or at one of the looks it
+        // takes every 4 s; once running it runs until the chase ends, however near he gets.
+        private const float RunBeyond = 4f, RunCheckSeconds = 4f;
+        private bool _running;
+        private float _runCheckIn;
 
         private enum State { Idle, Chase, Attack, React, Scurry, Spawn, IntoVent, PlayDead, Grapple, Strafe, Rage, RagePause, Retreat, Wait, Dead }
 
@@ -129,7 +136,8 @@ namespace DeadSpace.Gameplay.Enemies
         private bool _crawling;
         private bool _attackLanded;
         private bool _nextAttackLeft;
-        private float _reactionCooldown;
+        // Down on a lost leg: only a blast shakes it out of the fall (ActionDamageReactionSlasher::suppressHitReaction).
+        private bool _fallReaction;
         private float _verticalSpeed;
         private float _fallOutHeight;
         private float _ambientTimer;
@@ -336,11 +344,10 @@ namespace DeadSpace.Gameplay.Enemies
             }
             // In stasis everything it does runs slowed: moving, animating, its timers (GameObject::startStasis).
             var timeScale = _stasis != null ? _stasis.TimeScale : 1f;
-            _animator.Speed = timeScale;
+            _animator.Speed = timeScale * (_state == State.Grapple ? 1f : _body.ClipRate);
             var dt = Time.deltaTime * timeScale;
             // GameObjectSlasher::updateSlashEnvironmentFlag: only while on both legs and not lying as a corpse.
             _body.Slashable = !_crawling && _state != State.PlayDead;
-            _reactionCooldown -= dt;
             UpdateAmbient(dt);
             // Knocked out of a swing some other way (a limb cut off mid-attack) it lets go of its slot too.
             if (_state is State.Attack or State.Rage) AttackSlots.FreeUnless(this, AttackKind.Melee);
@@ -593,6 +600,7 @@ namespace DeadSpace.Gameplay.Enemies
             // A leg lost while it held on: it goes down now.
             _crawling = true;
             _state = State.React;
+            _fallReaction = true;
             _animator.Play(SlasherRig.Clips.StandToCrawl, 0.1f, restart: true);
         }
 
@@ -705,7 +713,9 @@ namespace DeadSpace.Gameplay.Enemies
                     _animator.Play(SlasherRig.Clips.PlayDead, 0f, restart: true);
                     break;
                 case State.Chase:
-                    _animator.Play(_crawling ? SlasherRig.Clips.Crawl : SlasherRig.Clips.Run, 0.2f);
+                    _runCheckIn = RunCheckSeconds;
+                    _running = ShouldRun();
+                    _animator.Play(ChaseClip(), 0.2f);
                     if (!_noticedTarget)
                     {
                         _noticedTarget = true;
@@ -729,7 +739,7 @@ namespace DeadSpace.Gameplay.Enemies
                     _ventTo = new Vector3(_scurryPoint.x, transform.position.y, _scurryPoint.z) +
                               (into.sqrMagnitude > 1e-4f ? into.normalized * 0.5f : Vector3.zero);
                     var dive = _animator.Set.IndexOf(SlasherRig.Clips.ScurryEnterGrate);
-                    _ventDuration = dive >= 0 ? _animator.Set.LengthOf(dive) : 0.5f;
+                    _ventDuration = dive >= 0 ? _animator.Set.LengthOf(dive) / _body.ClipRate : 0.5f;
                     if (dive >= 0) _animator.Play(SlasherRig.Clips.ScurryEnterGrate, 0.05f, restart: true);
                     break;
                 case State.Attack:
@@ -1001,9 +1011,27 @@ namespace DeadSpace.Gameplay.Enemies
             return true;
         }
 
-        private void Chase(float dt) => MoveTowards(_target.transform.position, dt);
+        private void Chase(float dt)
+        {
+            _runCheckIn -= dt;
+            if (_runCheckIn <= 0f)
+            {
+                _runCheckIn = RunCheckSeconds;
+                if (!_running && ShouldRun())
+                {
+                    _running = true;
+                    _animator.Play(ChaseClip(), 0.2f);
+                }
+            }
+            MoveTowards(_target.transform.position, dt, _crawling ? crawlSpeed : _running ? runSpeed : walkSpeed);
+        }
 
-        private void MoveTowards(Vector3 destination, float dt) => MoveTowards(destination, dt, _crawling ? crawlSpeed : runSpeed);
+        private bool ShouldRun() => !_crawling && TargetAlive && DistanceToTarget() > RunBeyond;
+
+        private string ChaseClip() =>
+            _crawling ? SlasherRig.Clips.Crawl
+            : _running || _animator.Set.IndexOf(SlasherRig.Clips.Walk) < 0 ? SlasherRig.Clips.Run
+            : SlasherRig.Clips.Walk;
 
         private void MoveTowards(Vector3 destination, float dt, float speed)
         {
@@ -1069,16 +1097,18 @@ namespace DeadSpace.Gameplay.Enemies
                 if (!_body.IsDead) GetUp();
                 return;
             }
-            // Raging blind it doesn't flinch (ActionHeadlessRage is an attack, which shrugs hits off).
-            if (_state is State.Spawn or State.IntoVent or State.Scurry or State.Grapple or State.Rage or State.RagePause) return;
+            if (_state is State.Spawn or State.IntoVent or State.Scurry or State.Grapple) return;
             if (_state == State.Idle) Enter(State.Chase);
-            if (_state == State.Attack || _state == State.React || _reactionCooldown > 0 || _crawling) return;
+            // GameObjectNecromorph::aiSuppressHitReaction: a slasher has no limit on its reactions (Tweaks 0x9a4 and 0x9a8
+            // are -1), and neither its swings nor its headless rage ignore hits, so every hit staggers it afresh.
+            if (FallingOnLeg) return;
 
-            _reactionCooldown = hitReactionCooldown;
             _state = State.React;
+            _fallReaction = false;
             // ai::ActionDamageReaction::start: its damage sound plays as a reaction starts, not on every hit (sound flag 0x20).
             _sounds?.PlayAttached(SlasherRig.Sounds.Damaged, transform);
-            var clip = zone switch
+            // On the floor it jerks with the clip for a lost head: the original has no other for a crawling hit.
+            var clip = _crawling ? SlasherRig.Clips.CrawlSeverHead : zone switch
             {
                 BodyZone.LegLeft => SlasherRig.Clips.HitLegLeft,
                 BodyZone.LegRight => SlasherRig.Clips.HitLegRight,
@@ -1086,6 +1116,9 @@ namespace DeadSpace.Gameplay.Enemies
             };
             _animator.Play(clip, 0.1f, restart: true);
         }
+
+        private bool FallingOnLeg => _state == State.React && _fallReaction &&
+                                     _body.LastSource is not (DamageSource.Explosion or DamageSource.ExplosiveCan);
 
         private void OnSevered(BodyZone zone)
         {
@@ -1115,8 +1148,10 @@ namespace DeadSpace.Gameplay.Enemies
             if ((_body.IsSevered(BodyZone.LegLeft) || _body.IsSevered(BodyZone.LegRight)) && !_crawling)
             {
                 _crawling = true;
+                // The hit that took it has just staggered it, sound and all.
+                if (_state != State.React) _sounds?.PlayAttached(SlasherRig.Sounds.Damaged, transform);
                 _state = State.React;
-                _sounds?.PlayAttached(SlasherRig.Sounds.Damaged, transform);
+                _fallReaction = true;
                 _animator.Play(SlasherRig.Clips.StandToCrawl, 0.1f, restart: true);
                 return;
             }
@@ -1129,8 +1164,9 @@ namespace DeadSpace.Gameplay.Enemies
                 // Already crawling: a second leg changes nothing.
                 _ => null,
             };
-            if (clip == null) return;
+            if (clip == null || FallingOnLeg) return;
             _state = State.React;
+            _fallReaction = false;
             _animator.Play(clip, 0.1f, restart: true);
         }
 
@@ -1141,7 +1177,7 @@ namespace DeadSpace.Gameplay.Enemies
             _state = State.Dead;
             if (wasGrappling) _playerGrapple?.Release(this);
             if (_stasis != null) _stasis.End();
-            _animator.Speed = 1f;
+            _animator.Speed = _body.ClipRate;
             _sounds?.PlayAttached(SlasherRig.Sounds.Death, transform);
             _animator.Play(_crawling ? SlasherRig.Clips.CrawlDeath : SlasherRig.Clips.Death, 0.1f, restart: true);
             _controller.enabled = false;

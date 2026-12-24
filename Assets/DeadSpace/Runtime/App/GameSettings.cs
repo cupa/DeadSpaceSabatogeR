@@ -65,6 +65,15 @@ namespace DeadSpace.App
         public bool AimKick { get; set; } = true;
 
         /// <summary>
+        /// Accessibility > Ripper first person: aiming the ripper rides the gun and closes in, nearly first person, while its
+        /// blade is out, as in the original (on by default). Off, it aims over the shoulder like the other weapons.
+        /// </summary>
+        public bool RipperCloseUp { get; set; } = true;
+
+        /// <summary>Accessibility > Corer first person: the corer's beam (alt fire) is seen in first person, as in the original (on by default).</summary>
+        public bool CorerCloseUp { get; set; } = true;
+
+        /// <summary>
         /// Graphics > Super enemy skins: brutes and lurkers wear the "super" skins that ship unused with the iPad's
         /// HD art (nothing in the original's code or models names them: cut content). Off by default; only with the
         /// iPad release's HD art.
@@ -181,6 +190,8 @@ namespace DeadSpace.App
                 ShoulderMode = DeadSpace.Core.Prefs.GetInt(Prefix + "ShoulderMode", 0),
                 RunZoomOut = DeadSpace.Core.Prefs.GetInt(Prefix + "RunZoomOut2", 1) != 0,
                 AimKick = DeadSpace.Core.Prefs.GetInt(Prefix + "AimKick", 1) != 0,
+                RipperCloseUp = DeadSpace.Core.Prefs.GetInt(Prefix + "RipperCloseUp", 1) != 0,
+                CorerCloseUp = DeadSpace.Core.Prefs.GetInt(Prefix + "CorerCloseUp", 1) != 0,
                 SuperEnemySkins = DeadSpace.Core.Prefs.GetInt(Prefix + "SuperEnemySkins", 0) != 0,
                 Language = DeadSpace.Core.Prefs.GetString(Prefix + "Language", "en-us"),
                 StickLayout = DeadSpace.Core.Prefs.GetInt(Prefix + "StickLayout", 0),
@@ -244,6 +255,8 @@ namespace DeadSpace.App
             DeadSpace.Core.Prefs.SetInt(Prefix + "ShoulderMode", ShoulderMode);
             DeadSpace.Core.Prefs.SetInt(Prefix + "RunZoomOut2", RunZoomOut ? 1 : 0);
             DeadSpace.Core.Prefs.SetInt(Prefix + "AimKick", AimKick ? 1 : 0);
+            DeadSpace.Core.Prefs.SetInt(Prefix + "RipperCloseUp", RipperCloseUp ? 1 : 0);
+            DeadSpace.Core.Prefs.SetInt(Prefix + "CorerCloseUp", CorerCloseUp ? 1 : 0);
             DeadSpace.Core.Prefs.SetInt(Prefix + "SuperEnemySkins", SuperEnemySkins ? 1 : 0);
             DeadSpace.Core.Prefs.SetString(Prefix + "Language", Language ?? "en-us");
             DeadSpace.Core.Prefs.SetInt(Prefix + "StickLayout", StickLayout);

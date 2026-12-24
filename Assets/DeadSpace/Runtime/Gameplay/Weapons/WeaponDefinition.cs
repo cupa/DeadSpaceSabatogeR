@@ -182,8 +182,8 @@ namespace DeadSpace.Gameplay.Weapons
             ReloadEndSound = "deadspace/plasma_cutter/reload_release",
         };
 
-        // WeaponRipper: one round runs the blade for 2.5 s (+1.5 s per capacity upgrade, Tweaks 0xa68/0xa6c), held on
-        // the aim line up to 12 m out (updateBlade, 0xa44) and biting 5 (+1) every 200 ms (0xa48/0xa4c, 0xa50).
+        // WeaponRipper: one round runs the blade for 2.5 s (+1.5 s per capacity upgrade, Tweaks 0xa68/0xa6c), dragged
+        // about 5 m out in front (RipperAction), biting 5 (+1) every 200 ms (0xa48/0xa4c, 0xa50). getRange: 10 m.
         // Alt mode throws it (GameObjectProjectileRipperBlade): 12 m/s for 2 s, 50 (+10) a bite (0xa54/0xa58).
         public static readonly WeaponDefinition Ripper = new()
         {
@@ -208,7 +208,7 @@ namespace DeadSpace.Gameplay.Weapons
             DamagePerUpgrade = 1f,
             AltDamage = 50f,
             AltDamagePerUpgrade = 10f,
-            Range = 12f,
+            Range = 10f,
             ReloadSpeed = 1f,
             ReloadSpeedPerUpgrade = 0.15f,
             Duration = 2.5f,

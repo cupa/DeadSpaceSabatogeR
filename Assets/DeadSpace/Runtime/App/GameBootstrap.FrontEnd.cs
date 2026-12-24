@@ -600,6 +600,8 @@ namespace DeadSpace.App
             ThirdPersonCamera.ShoulderMode = Mathf.Clamp(_settings.ShoulderMode, 0, 2);
             ThirdPersonCamera.RunZoomOut = _settings.RunZoomOut;
             ThirdPersonCamera.GunKick = _settings.AimKick;
+            ThirdPersonCamera.RipperView = _settings.RipperCloseUp;
+            ThirdPersonCamera.CorerView = _settings.CorerCloseUp;
             Gameplay.Enemies.EnemyFactory.SuperTextures = _settings.SuperEnemySkins;
             _input?.SetPadLayout(_settings.StickLayout, _settings.SwapTriggers);
             if (_hud != null) _hud.MirrorMenus = _settings.MirrorMenus;
@@ -728,6 +730,16 @@ namespace DeadSpace.App
                     _choices.Add(new OptionChoice("Aim kick", () => Settings.AimKick ? "On" : "Off", _ =>
                     {
                         Settings.AimKick = !Settings.AimKick;
+                        _game.ApplySettings();
+                    }) { Category = OptionCategory.Accessibility, Leading = true });
+                    _choices.Add(new OptionChoice("Ripper first person", () => Settings.RipperCloseUp ? "On" : "Off", _ =>
+                    {
+                        Settings.RipperCloseUp = !Settings.RipperCloseUp;
+                        _game.ApplySettings();
+                    }) { Category = OptionCategory.Accessibility, Leading = true });
+                    _choices.Add(new OptionChoice("Corer first person", () => Settings.CorerCloseUp ? "On" : "Off", _ =>
+                    {
+                        Settings.CorerCloseUp = !Settings.CorerCloseUp;
                         _game.ApplySettings();
                     }) { Category = OptionCategory.Accessibility, Leading = true });
                     _choices.Add(new OptionChoice("Stick layout", () => DeadSpace.Input.PadLayout.Names[Mathf.Clamp(Settings.StickLayout, 0, 3)], d =>

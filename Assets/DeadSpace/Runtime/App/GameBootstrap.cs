@@ -326,6 +326,7 @@ namespace DeadSpace.App
             _touchRig.MarkerTapped += () => _input.Touch.LocatorPressed = true;
             _touchRig.PauseTapped += () =>
             {
+                if (_player == null || !_player.CanEnterRig) return;
                 _touchRig.Close();
                 _rigScreen.WeaponsShown = false;
                 OpenMenu(_rigScreen);
@@ -963,7 +964,7 @@ namespace DeadSpace.App
                 return;
             }
             // The RIG menu (Isaac's in-game menu) on Inventory or Pause, unless he is busy dying or in a scene.
-            if (_player != null && !_player.Health.IsDead && !_inScene && !_player.IsGrappled && !_changingLevel &&
+            if (_player != null && _player.CanEnterRig && !_inScene && !_player.IsGrappled && !_changingLevel &&
                 !DementiaBatteryScript.Stopped &&
                 (_input.InventoryPressed || _input.PausePressed))
             {

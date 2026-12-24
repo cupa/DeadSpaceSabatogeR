@@ -21,8 +21,8 @@ namespace DeadSpace.Gameplay.Enemies
     public sealed class PregnantBrain : MonoBehaviour, IStompable
     {
         // Fallbacks only: the factory sets each from its clip's own travel (ActionChasePlayer moves it by the offset
-        // node of the clip it plays). Measured from pregnant.m3g: walk 0.69, run 2.34, crawl 1.24, strafe 0.75 m/s.
-        [SerializeField] private float walkSpeed = 0.69f;
+        // node of the clip it plays). Measured from pregnant.m3g: walk 0.69 (doubled: WalkScale), run 2.34, crawl 1.24, strafe 0.75 m/s.
+        [SerializeField] private float walkSpeed = 1.38f;
         [SerializeField] private float runSpeed = 2.34f;
         [SerializeField] private float crawlSpeed = 1.24f;
         [SerializeField] private float strafeSpeed = 0.75f;
@@ -32,9 +32,15 @@ namespace DeadSpace.Gameplay.Enemies
 
         private const float AttackRange = 2f;
         // ActionChasePlayer as ActionDecidePregnant::startChasePlayer sets it up: farther than 4 m (Tweaks 0x728) it
-        // rushes Isaac on AC_RUN, the walk only for the last steps; a little slack stops it flicking between the two.
-        private const float RushDistance = 4f, RushSlack = 1f;
+        // rushes Isaac on AC_RUN. That is settled as a chase starts and looked at again every 4 s; once rushing it
+        // rushes until the chase ends, however near he gets.
+        private const float RushDistance = 4f, RushCheckSeconds = 4f;
         private bool _rushing;
+        private float _rushCheckIn;
+
+        /// <summary>What the walk clip's own travel is multiplied by (Tweaks 0x6dc; the run's 0x6e4 and the crawl's 0x6e0 are 1).</summary>
+        public const float WalkScale = 2f;
+
         private const float AttackArcDegrees = 70f;
         private const float AttackHitPoint = 0.5f;
         private const float BellyRadius = 0.45f;
@@ -42,7 +48,6 @@ namespace DeadSpace.Gameplay.Enemies
         private const float SwarmInterval = 0.2f;
         private const float SwarmSpeed = 5f;
         private const float SuicideChance = 0.3f;
-        private const float HitReactionCooldown = 1.5f;
 
         // ActionDecidePregnant::startStrafe after a swing: 1.2 s sideways, either way at even odds, facing Isaac.
         private const float StrafeTime = 1.2f;
@@ -67,7 +72,6 @@ namespace DeadSpace.Gameplay.Enemies
         private float _swarmIn;
         private bool _attackLanded;
         private float _verticalSpeed;
-        private float _reactionCooldown;
         private float _ambientIn;
         private string[] _spawnClips;
         private int _spawnClip;
@@ -130,9 +134,8 @@ namespace DeadSpace.Gameplay.Enemies
         {
             if (_animator == null || _state == State.Dead) return;
             var timeScale = _stasis != null ? _stasis.TimeScale : 1f;
-            _animator.Speed = timeScale;
+            _animator.Speed = timeScale * _body.ClipRate;
             var dt = Time.deltaTime * timeScale;
-            _reactionCooldown -= dt;
             UpdateSwarm(dt);
             // Out of its swing (finished or cut short) it gives the attack slot back.
             if (_state != State.Attack) AttackSlots.Free(this);
@@ -160,7 +163,7 @@ namespace DeadSpace.Gameplay.Enemies
                         Enter(AttackSlots.TryTake(this) ? State.Attack : _crawling ? State.Chase : State.Strafe);
                     else
                     {
-                        UpdateRush();
+                        UpdateRush(dt);
                         MoveTowards(_target.transform.position, dt);
                     }
                     break;
@@ -207,6 +210,7 @@ namespace DeadSpace.Gameplay.Enemies
                     _animator.Play(_crawling ? PregnantRig.Clips.CrawlIdle : PregnantRig.Clips.Idle, 0.2f);
                     break;
                 case State.Chase:
+                    _rushCheckIn = RushCheckSeconds;
                     _rushing = !_crawling && Distance() > RushDistance;
                     _animator.Play(ChaseClip(), 0.2f);
                     break;
@@ -233,7 +237,7 @@ namespace DeadSpace.Gameplay.Enemies
             FaceTowards(_target.transform.position, dt);
             var side = _strafeLeft ? -transform.right : transform.right;
             _verticalSpeed = _controller.isGrounded ? -1f : _verticalSpeed - gravity * dt;
-            _controller.Move((side * strafeSpeed + Vector3.up * _verticalSpeed) * dt);
+            _controller.Move((side * (strafeSpeed * _body.ClipRate) + Vector3.up * _verticalSpeed) * dt);
         }
 
         /// <summary>After a flinch: ActionDecidePregnant::resume may have it burst itself.</summary>
@@ -311,8 +315,7 @@ namespace DeadSpace.Gameplay.Enemies
                 return;
             }
             if (_state == State.Idle) Enter(State.Chase);
-            if (_state is State.Attack or State.React || _reactionCooldown > 0f) return;
-            _reactionCooldown = HitReactionCooldown;
+            // Every hit staggers it afresh, mid-swing too: no limit on its reactions (Tweaks 0x99c, 0x9a0: -1).
             _sounds?.PlayAttached(PregnantRig.Sounds.Hit, transform);
             _state = State.React;
             var clip = _crawling ? PregnantRig.Clips.HitCrawling
@@ -357,7 +360,7 @@ namespace DeadSpace.Gameplay.Enemies
                 }
             _state = State.Dead;
             if (_stasis != null) _stasis.End();
-            _animator.Speed = 1f;
+            _animator.Speed = _body.ClipRate;
             _sounds?.PlayAttached(PregnantRig.Sounds.Death, transform);
             if (_animator.CurrentClip != PregnantRig.Clips.SuicideSpawn)
                 _animator.Play(_crawling ? PregnantRig.Clips.CrawlDeath : PregnantRig.Clips.Death, 0.1f, restart: true);
@@ -383,20 +386,21 @@ namespace DeadSpace.Gameplay.Enemies
             var direction = goal - transform.position;
             direction.y = 0f;
             if (direction.sqrMagnitude > 1e-4f) FaceTowards(goal, dt);
-            var move = direction.sqrMagnitude > 1e-4f ? transform.forward * (_crawling ? crawlSpeed : _rushing ? runSpeed : walkSpeed) : Vector3.zero;
+            var move = direction.sqrMagnitude > 1e-4f ? transform.forward * ((_crawling ? crawlSpeed : _rushing ? runSpeed : walkSpeed) * _body.ClipRate) : Vector3.zero; // its clips carry it, as fast as they play
             _verticalSpeed = _controller.isGrounded ? -1f : _verticalSpeed - gravity * dt;
             _controller.Move((move + Vector3.up * _verticalSpeed) * dt);
         }
 
         private string ChaseClip() => _crawling ? PregnantRig.Clips.Crawl : _rushing ? PregnantRig.Clips.Run : PregnantRig.Clips.Walk;
 
-        /// <summary>Rushes from afar, walks the last few metres; a crawler never runs.</summary>
-        private void UpdateRush()
+        /// <summary>Every 4 s of a chase, a walking one starts to rush if he is far enough off; a crawler never runs.</summary>
+        private void UpdateRush(float dt)
         {
-            var distance = Distance();
-            var rush = !_crawling && (_rushing ? distance > RushDistance - RushSlack : distance > RushDistance);
-            if (rush == _rushing) return;
-            _rushing = rush;
+            _rushCheckIn -= dt;
+            if (_rushCheckIn > 0f) return;
+            _rushCheckIn = RushCheckSeconds;
+            if (_rushing || _crawling || Distance() <= RushDistance) return;
+            _rushing = true;
             _animator.Play(ChaseClip(), 0.2f);
         }
 

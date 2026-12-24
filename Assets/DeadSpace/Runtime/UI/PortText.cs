@@ -74,6 +74,8 @@ namespace DeadSpace.UI
             new[] { "Camera shoulder", "Kamera-Schulter", "Hombro de cámara", "Épaule de la caméra", "Spalla telecamera", "カメラの肩", "카메라 어깨", "镜头肩位" },
             new[] { "Run zoom-out", "Herauszoomen beim Rennen", "Alejar al correr", "Zoom arrière en courant", "Zoom indietro in corsa", "走行時ズームアウト", "달리기 줌아웃", "奔跑时拉远" },
             new[] { "Aim kick", "Rückstoß beim Zielen", "Retroceso al apuntar", "Recul en visée", "Rinculo in mira", "照準時の反動", "조준 반동", "瞄准后坐力" },
+            new[] { "Ripper first person", "Ripper-Egosicht", "Sierra: vista subjetiva", "Découpeur en vue FPS", "Tagliatore: soggettiva", "リッパーの一人称視点", "리퍼 1인칭 시점", "绞肉枪第一人称" },
+            new[] { "Corer first person", "Entkerner-Egosicht", "Desnucleador: subjetiva", "Forsma en vue FPS", "Estrattore: soggettiva", "コアラーの一人称視点", "추출기 1인칭 시점", "取芯器第一人称" },
             new[] { "Stick layout", "Stick-Belegung", "Disposición de sticks", "Disposition des sticks", "Layout levette", "スティック配置", "스틱 배치", "摇杆布局" },
             new[] { "Swap triggers and bumpers", "Trigger und Schultertasten tauschen", "Intercambiar gatillos y botones superiores", "Inverser gâchettes et boutons", "Scambia grilletti e dorsali", "トリガーとバンパーを入替", "트리거와 범퍼 교체", "交换扳机与肩键" },
             new[] { "Touch layout", "Touch-Anordnung", "Disposición táctil", "Disposition tactile", "Layout touch", "タッチ配置", "터치 배치", "触屏布局" },

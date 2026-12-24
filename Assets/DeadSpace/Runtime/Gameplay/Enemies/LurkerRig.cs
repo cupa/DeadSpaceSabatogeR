@@ -148,7 +148,10 @@ namespace DeadSpace.Gameplay.Enemies
             /// <summary>Damage to the body while the tentacles are drawn in (Tweaks 0x894, uber 0x8a8).</summary>
             public const float HiddenDamageScale = 0.5f;
             /// <summary>No new hit reaction within this long of the last (getDamageSuppressionCooldown, Tweaks 0x9bc).</summary>
-            public const float ReactionCooldown = 2f;
+            // GameObjectLurker::getDamageSuppressionThreshold / Cooldown (Tweaks 0x994, 0x9bc): after a second of
+            // reacting it shrugs hits off for two. The uber kind has no such limit (0x998: -1).
+            public const float ReactionThreshold = 1f;
+            public const float ReactionSuppression = 2f;
             /// <summary>Vent and tram entrances leave it this far ahead of where it climbs out (Tweaks 0x578).</summary>
             public const float SpawnForward = 1f;
             /// <summary>Falls at this rate when it dies on a wall or ceiling (Tweaks 0x414).</summary>

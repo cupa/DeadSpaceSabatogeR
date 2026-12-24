@@ -13,8 +13,11 @@ namespace DeadSpace.Gameplay
     /// </summary>
     public static class GameStats
     {
-        /// <summary>A necromorph died: which, what killed it, and whether it was held in stasis.</summary>
-        public static event Action<EnemyKind, DamageSource, bool> Killed;
+        /// <summary>
+        /// A necromorph died: which, what killed it, whether it was held in stasis, and whether a weapon other than
+        /// the plasma saw or a blast ever hit it.
+        /// </summary>
+        public static event Action<EnemyKind, DamageSource, bool, bool> Killed;
 
         /// <summary>A limb came off: whose, which, and what cut it.</summary>
         public static event Action<EnemyKind, BodyZone, DamageSource> Severed;
@@ -38,7 +41,8 @@ namespace DeadSpace.Gameplay
         public static void ReportPregnantKilledWhole() => PregnantKilledWhole?.Invoke();
 
         /// <summary>A necromorph died; <paramref name="inStasis"/> is read before its death ends the stasis.</summary>
-        public static void ReportKill(NecromorphBody body, bool inStasis) => Killed?.Invoke(body.Kind, body.LastSource, inStasis);
+        public static void ReportKill(NecromorphBody body, bool inStasis) =>
+            Killed?.Invoke(body.Kind, body.LastSource, inStasis, body.HurtByOtherWeapons);
 
         public static void ReportSever(NecromorphBody body, BodyZone zone) => Severed?.Invoke(body.Kind, zone, body.LastSource);
 

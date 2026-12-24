@@ -25,7 +25,7 @@ namespace DeadSpace.Tests
         {
             var enemy = new GameObject("Necromorph");
             var inStasis = false;
-            void OnKilled(DeadSpace.Gameplay.EnemyKind kind, DeadSpace.Gameplay.Combat.DamageSource source, bool held) => inStasis = held;
+            void OnKilled(DeadSpace.Gameplay.EnemyKind kind, DeadSpace.Gameplay.Combat.DamageSource source, bool held, bool other) => inStasis = held;
             DeadSpace.Gameplay.GameStats.Killed += OnKilled;
             try
             {
@@ -41,6 +41,51 @@ namespace DeadSpace.Tests
             {
                 DeadSpace.Gameplay.GameStats.Killed -= OnKilled;
                 Object.DestroyImmediate(enemy);
+            }
+        }
+
+        /// <summary>"Brutal": a brute hit by no weapon but the plasma saw, as GameObjectBrute::preDamageReceived has it.</summary>
+        [TestCase(true, DeadSpace.Gameplay.Combat.DamageSource.Saw, DeadSpace.Gameplay.Combat.DamageSource.Saw)]
+        [TestCase(false, DeadSpace.Gameplay.Combat.DamageSource.PlasmaCutter, DeadSpace.Gameplay.Combat.DamageSource.Saw)]
+        [TestCase(true, DeadSpace.Gameplay.Combat.DamageSource.Saw, DeadSpace.Gameplay.Combat.DamageSource.Stomp)]
+        [TestCase(false, DeadSpace.Gameplay.Combat.DamageSource.Ripper, DeadSpace.Gameplay.Combat.DamageSource.Saw)]
+        [TestCase(false, DeadSpace.Gameplay.Combat.DamageSource.ExplosiveCan, DeadSpace.Gameplay.Combat.DamageSource.Saw)]
+        public void Brutal_NeedsABruteHitByNoWeaponButTheSaw(bool unlocks, DeadSpace.Gameplay.Combat.DamageSource first,
+            DeadSpace.Gameplay.Combat.DamageSource last)
+        {
+            var files = TestGameData.Files;
+            var folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ds-brutal-" + System.Guid.NewGuid().ToString("N"));
+            // An empty record of our own: the player's achievements are neither read nor written.
+            System.IO.Directory.CreateDirectory(System.IO.Path.Combine(folder, "saves"));
+            System.IO.File.WriteAllText(System.IO.Path.Combine(folder, "saves", "achievements.json"), "{}");
+            DeadSpace.Core.DataFolder.UseForTesting(folder);
+            Achievements achievements = null;
+            var brute = new GameObject("Brute");
+            try
+            {
+                achievements = new Achievements(files.ReadAllBytes(Achievements.ListPath), files.ReadAllBytes(Achievements.WallpaperPath));
+                Assert.That(achievements.CompletedCount, Is.Zero);
+                var body = brute.AddComponent<DeadSpace.Gameplay.Enemies.NecromorphBody>();
+                body.Kind = DeadSpace.Gameplay.EnemyKind.Brute;
+                body.Initialize(null, null, new string[0], new[]
+                {
+                    new DeadSpace.Gameplay.Enemies.ZoneDefinition(DeadSpace.Gameplay.Enemies.BodyZone.Torso, new string[0], null, 100f, 0.5f),
+                }, 0);
+                void Hit(float damage, DeadSpace.Gameplay.Combat.DamageSource source) => body.TakeHit(new DeadSpace.Gameplay.Combat.HitInfo(
+                    damage, Vector3.zero, Vector3.up, Vector3.forward, null, Vector3.zero, source));
+                Hit(10f, first);
+                Assert.That(body.IsDead, Is.False);
+                Hit(10000f, last);
+                Assert.That(body.IsDead, Is.True);
+                var brutal = achievements.All.First(a => a.Name == "PLASMA_SAW_BRUTE");
+                Assert.That(achievements.IsCompleted(brutal), Is.EqualTo(unlocks));
+            }
+            finally
+            {
+                achievements?.Detach();
+                Object.DestroyImmediate(brute);
+                DeadSpace.Core.DataFolder.UseForTesting(null);
+                System.IO.Directory.Delete(folder, true);
             }
         }
 

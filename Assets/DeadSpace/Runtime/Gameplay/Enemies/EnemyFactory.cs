@@ -277,7 +277,7 @@ namespace DeadSpace.Gameplay.Enemies
                 };
             }
             var brain = enemy.AddComponent<PregnantBrain>();
-            if (_pregnantSpeeds[0] > 0f) brain.WalkSpeed = _pregnantSpeeds[0];
+            if (_pregnantSpeeds[0] > 0f) brain.WalkSpeed = _pregnantSpeeds[0] * PregnantBrain.WalkScale;
             if (_pregnantSpeeds[1] > 0f) brain.RunSpeed = _pregnantSpeeds[1];
             if (_pregnantSpeeds[2] > 0f) brain.CrawlSpeed = _pregnantSpeeds[2];
             if (_pregnantSpeeds[3] > 0f) brain.StrafeSpeed = _pregnantSpeeds[3];

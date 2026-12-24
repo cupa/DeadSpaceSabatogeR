@@ -32,19 +32,24 @@ namespace DeadSpace.Gameplay.Enemies
     [RequireComponent(typeof(CharacterController))]
     public sealed class BruteBrain : MonoBehaviour
     {
-        [SerializeField] private float walkSpeed = 1.4f;
-        // ActionChasePlayer's run (0x590) and ActionCharge's speed (0x58c).
+        // ActionChasePlayer's walk and run (Tweaks 0x588, 0x590: their clips carry no travel, so these are metres a
+        // second) and ActionCharge's speed (0x58c).
+        [SerializeField] private float walkSpeed = 3.5f;
         [SerializeField] private float runSpeed = 6f;
         [SerializeField] private float chargeSpeed = 8f;
-        [SerializeField] private float crawlSpeed = 1.0f;
-        [SerializeField] private float turnSpeed = 120f;
+        // ActionChasePlayerCrawlingBrute: the crawl clip's own travel (1.53 m/s) times 1.5 (0x594).
+        [SerializeField] private float crawlSpeed = 2.3f;
+        // 2 radians a second (0x598).
+        [SerializeField] private float turnSpeed = 2f * Mathf.Rad2Deg;
         [SerializeField] private float aggroRange = 25f;
         [SerializeField] private float gravity = 20f;
 
         private const float FrontDamageFactor = 0.25f;
         private const float AttackRange = 2f;
         private const float AttackArcDegrees = 70f;
-        private const float RunBeyond = 4f;
+        // It runs if he is farther off than this (0x5e4) as a chase starts, or at one of the looks it takes every 4 s
+        // (ActionChasePlayer +0x58); once running it runs until the chase ends (+0x51), however near he gets.
+        private const float RunBeyond = 4f, RunCheckSeconds = 4f;
         private const float ChaseSeconds = 5f;
         private const float ChaseSoundMin = 1f, ChaseSoundMax = 3.5f;
         private const float ChargeBeyond = 6f;
@@ -92,7 +97,8 @@ namespace DeadSpace.Gameplay.Enemies
         private float _ambientIn;
         private Vector3 _entranceFrom, _entranceTo;
         private PlayerController _heldPlayer;
-        private float _chaseTime, _chaseSoundIn;
+        private float _chaseTime, _chaseSoundIn, _runCheckIn;
+        private bool _running;
         private DeadSpace.Animation.RootMotion _rootMotion;
         private float _travelled;
         private CharacterAnimator _corpse;
@@ -164,7 +170,9 @@ namespace DeadSpace.Gameplay.Enemies
         /// ("fov:37"), Isaac is held (setFreezeFlag) and deadspace/cinematics/brute_intro plays. When the clip ends the
         /// camera goes back behind Isaac over 1.5 s (0x654), he is let go and it hunts.
         /// </summary>
-        public void PlayIntro(Transform locator)
+        /// <param name="cutscene">False in Survival: ActionIntroSequenceBrute::start takes neither the camera nor Isaac's
+        /// controls in game mode 3, so it plays its entrance where it stands while the fight goes on.</param>
+        public void PlayIntro(Transform locator, bool cutscene = true)
         {
             if (_state == State.Dead || _animator.Set.IndexOf(BruteRig.Clips.Intro) < 0) return;
             if (locator != null)
@@ -180,7 +188,7 @@ namespace DeadSpace.Gameplay.Enemies
             _sounds?.Play(IntroSound, transform.position);
             var player = _target != null ? _target.GetComponent<PlayerController>() : null;
             var camera = FindDeep(_animator.transform, IntroCamera);
-            if (player != null && player.ViewCamera != null && camera != null)
+            if (cutscene && player != null && player.ViewCamera != null && camera != null)
             {
                 _heldPlayer = player;
                 player.Frozen = true;
@@ -217,7 +225,9 @@ namespace DeadSpace.Gameplay.Enemies
         /// it turns to Isaac, roars and runs 7 m straight on through anything (no collision), smashing the nearest
         /// brute blocker, then plays its charge hit and hunts.
         /// </summary>
-        public void PlaySpawnSequence(bool apparition)
+        /// <param name="cutscene">Shown from the blocker's camera with Isaac held: only 04_food_02
+        /// (ActionSpawnSequenceBrute::start compares the level's name), never in Survival.</param>
+        public void PlaySpawnSequence(bool apparition, bool cutscene = true)
         {
             if (_state == State.Dead) return;
             if (apparition)
@@ -244,7 +254,7 @@ namespace DeadSpace.Gameplay.Enemies
             blocker?.Smash();
             // Where the blocker has a camera, Isaac is held while the scene is shown from it (setFreezeFlag).
             var player = _target != null ? _target.GetComponent<PlayerController>() : null;
-            if (blocker != null && blocker.CutCamera != null && player != null && player.ViewCamera != null)
+            if (cutscene && blocker != null && blocker.CutCamera != null && player != null && player.ViewCamera != null)
             {
                 _heldPlayer = player;
                 player.Frozen = true;
@@ -434,12 +444,20 @@ namespace DeadSpace.Gameplay.Enemies
                 Decide();
                 return;
             }
-            // It runs while he is far off.
-            var running = distance > RunBeyond && _animator.Set.IndexOf(BruteRig.Clips.Run) >= 0;
-            var clip = running ? BruteRig.Clips.Run : BruteRig.Clips.Walk;
+            _runCheckIn -= dt;
+            if (_runCheckIn <= 0f)
+            {
+                _runCheckIn = RunCheckSeconds;
+                if (!_running && ShouldRun()) _running = true;
+            }
+            var clip = ChaseClip();
             if (_animator.CurrentClip != clip) _animator.Play(clip, 0.2f);
-            MoveTowards(_target.transform.position, dt, running ? runSpeed : walkSpeed);
+            MoveTowards(_target.transform.position, dt, _running ? runSpeed : walkSpeed);
         }
+
+        private bool ShouldRun() => Distance() > RunBeyond && _animator.Set.IndexOf(BruteRig.Clips.Run) >= 0;
+
+        private string ChaseClip() => _crawling ? BruteRig.Clips.Crawl : _running ? BruteRig.Clips.Run : BruteRig.Clips.Walk;
 
         /// <summary>ActionDecideBrute::canCharge: legs and arms whole, him more than 6 m off (Tweaks 0x5c0) and in sight.</summary>
         private bool CanCharge() =>
@@ -602,11 +620,11 @@ namespace DeadSpace.Gameplay.Enemies
                     break;
                 case State.Chase:
                     _chaseTime = 0f;
-                    // Thinking again mid-chase (its 5 s time limit) goes on in the stride it is in: starting over from
-                    // the walk dropped a running brute to a walk for a frame and blended it back up every 5 s.
-                    var stride = _animator.CurrentClip;
-                    if (_crawling) _animator.Play(BruteRig.Clips.Crawl, 0.2f);
-                    else if (stride != BruteRig.Clips.Run && stride != BruteRig.Clips.Walk) _animator.Play(BruteRig.Clips.Walk, 0.2f);
+                    // ActionChasePlayer::start: a walk or a run is settled here, so thinking again mid-chase (its 5 s
+                    // time limit) goes on in the same stride unless he has come near.
+                    _runCheckIn = RunCheckSeconds;
+                    _running = !_crawling && TargetAlive && ShouldRun();
+                    if (_animator.CurrentClip != ChaseClip()) _animator.Play(ChaseClip(), 0.2f);
                     break;
                 case State.PrepareCharge:
                     // ActionCharge: its charge sound as it lowers its head.

@@ -227,13 +227,7 @@ namespace DeadSpace.Gameplay.Enemies
                 }
                 else if (zone.SpawnType is "brute" or "brute_uber")
                 {
-                    var toPlayer = player - zone.Position;
-                    var brute = _factory.SpawnBrute(zone.Position, Facing(toPlayer, zone.Point.rotation), zone.SpawnType == "brute_uber");
-                    brute.transform.SetParent(transform, worldPositionStays: true);
-                    // GameObjectBrute::initPostSpawn: modes 6 and 7 burst in through a blocker, 8 roars in place.
-                    if (zone.SpawnMode == "brute_intro") brute.PlayIntro(Nearest(_bruteLocators, zone.Position));
-                    else if (zone.SpawnMode is "brute" or "brute_apparition") brute.PlaySpawnSequence(zone.SpawnMode == "brute_apparition");
-                    zone.OnSpawned(brute.GetComponent<NecromorphBody>());
+                    zone.OnSpawned(SpawnBrute(zone, player).GetComponent<NecromorphBody>());
                 }
                 else if (zone.SpawnType is "pregnant" or "pregnant_uber")
                 {
@@ -299,6 +293,20 @@ namespace DeadSpace.Gameplay.Enemies
             var brain = _factory.SpawnSlasher(position, rotation, uber);
             brain.transform.SetParent(transform, worldPositionStays: true);
             return brain;
+        }
+
+        /// <summary>
+        /// A zone's brute, starting its entrance (GameObjectBrute::initPostSpawn: modes 6 and 7 burst in through a
+        /// blocker, 8 roars in place). Survival shows neither as a cutscene: Isaac keeps his camera and controls.
+        /// </summary>
+        public BruteBrain SpawnBrute(SpawnZone zone, Vector3 player)
+        {
+            var toPlayer = player - zone.Position;
+            var brute = _factory.SpawnBrute(zone.Position, Facing(toPlayer, zone.Point.rotation), zone.SpawnType == "brute_uber");
+            brute.transform.SetParent(transform, worldPositionStays: true);
+            if (zone.SpawnMode == "brute_intro") brute.PlayIntro(Nearest(_bruteLocators, zone.Position), cutscene: !Survival);
+            else if (zone.SpawnMode is "brute" or "brute_apparition") brute.PlaySpawnSequence(zone.SpawnMode == "brute_apparition", cutscene: !Survival);
+            return brute;
         }
 
         /// <summary>

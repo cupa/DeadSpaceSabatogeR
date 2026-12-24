@@ -36,7 +36,6 @@ namespace DeadSpace.Gameplay.Player
         private Transform _camera;
         private Step _step;
         private float _travelled;
-        private float _fall;
 
         /// <summary>He is down (thrown, lying or getting up).</summary>
         public bool IsDown => _step != Step.None;
@@ -101,7 +100,6 @@ namespace DeadSpace.Gameplay.Player
             if (!_controller.TryPlayFullBody(Headbutt)) return false;
             _step = Step.Headbutt;
             _travelled = 0f;
-            _fall = 0f;
             _sounds?.Play(DamageSound, transform.position);
             if (_camera != null) _controller.ViewCamera?.BlendTo(_camera, CameraInSeconds);
             return true;
@@ -115,8 +113,7 @@ namespace DeadSpace.Gameplay.Player
             var travelled = _rootMotion.Forward(definition, _animator.ClipTime);
             var step = travelled - _travelled;
             _travelled = travelled;
-            _fall = _body.isGrounded ? -1f : _fall - 20f * Time.deltaTime;
-            _body.Move(transform.forward * step + Vector3.up * (_fall * Time.deltaTime));
+            _controller.Carry(transform.forward * step);
         }
 
         private void OnSequenceEnded(string clip)

@@ -49,9 +49,6 @@ namespace DeadSpace.Gameplay.Player
         private const float HealthLowFraction = 0.5f, HealthCriticalFraction = 0.25f;
         private float _lastHealthFraction = 1f;
 
-        /// <summary>Hits at least this strong use the heavy hurt sound.</summary>
-        private const float HeavyDamage = 25f;
-
         private SoundPlayer _sounds;
         private CharacterAnimator _animator;
         private PlayerArsenal _arsenal;
@@ -207,7 +204,8 @@ namespace DeadSpace.Gameplay.Player
         private void OnDamaged(float amount)
         {
             if (_health.IsDead) return;
-            _sounds.PlayAttached(amount >= HeavyDamage ? DamageHeavy : DamageNormal, transform);
+            // GameObjectPlayable::onDamageReceived: a hit he lives through grunts however hard it is; he only screams dying.
+            _sounds.PlayAttached(DamageNormal, transform);
         }
 
         private void OnDied()

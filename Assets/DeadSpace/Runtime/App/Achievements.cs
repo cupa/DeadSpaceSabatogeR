@@ -188,12 +188,13 @@ namespace DeadSpace.App
 
         public void CreditsSpent(int credits) => Count("credits_spent", credits);
 
-        private void OnKilled(EnemyKind kind, DamageSource source, bool inStasis)
+        private void OnKilled(EnemyKind kind, DamageSource source, bool inStasis, bool hurtByOtherWeapons)
         {
             Count("kills_" + source, 1);
             if (source == DamageSource.Stomp) Count("stomp_kills", 1);
             if (source == DamageSource.Saw && inStasis) Complete("STASIS_DISMEMBER");
-            if (kind == EnemyKind.Brute && source == DamageSource.PlasmaCutter) Complete("PLASMA_SAW_BRUTE");
+            // GameObjectBrute::onDeath: no matter what lands the last blow, only what hurt it along the way.
+            if (kind == EnemyKind.Brute && !hurtByOtherWeapons) Complete("PLASMA_SAW_BRUTE");
             // GameObjectNecromorph::onDeath: another enemy caught in an exploder's blast.
             if (source == DamageSource.Explosion && kind != EnemyKind.Exploder) Complete("EXPLODER_KILL");
             if (source == DamageSource.ExplosiveCan) Complete("EXPLOSIVE_CAN_KILL");

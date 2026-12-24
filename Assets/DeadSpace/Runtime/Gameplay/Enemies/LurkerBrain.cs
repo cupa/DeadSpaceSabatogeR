@@ -53,7 +53,8 @@ namespace DeadSpace.Gameplay.Enemies
         private State _state;
         private float _timer;
         private float _idleTime;
-        private float _reactionCooldown;
+        // GameObjectNecromorph::onUpdate: time spent reacting builds up, and runs down again otherwise.
+        private float _reacting, _suppressed;
         private float _growlTimer;
 
         // ActionDecideLurker: whether the next node search takes any surface, and the node it last chose.
@@ -180,9 +181,10 @@ namespace DeadSpace.Gameplay.Enemies
             if (_animator == null) return;
             // In stasis everything it does runs slowed (GameObject::startStasis).
             var timeScale = _stasis != null && _state != State.Dead ? _stasis.TimeScale : 1f;
-            _animator.Speed = timeScale;
+            _animator.Speed = timeScale * (_state == State.Grapple ? 1f : _body.ClipRate);
             var dt = Time.deltaTime * timeScale;
-            _reactionCooldown -= dt;
+            _reacting = _state == State.React ? _reacting + dt : Mathf.Max(0f, _reacting - dt);
+            _suppressed -= dt;
             _timer += dt;
             // A slot is held only for the volley or the grapple it was taken for.
             if (_state == State.Attack) AttackSlots.FreeUnless(this, AttackKind.Ranged);
@@ -706,10 +708,22 @@ namespace DeadSpace.Gameplay.Enemies
 
         private void OnDamaged(BodyZone zone, float damage)
         {
-            // Leaping, coming out of a vent and dying ignore hits; with its tentacles out it keeps attacking
-            // (only losing one interrupts that).
-            if (_state is not (State.Idle or State.Move or State.Chase or State.Turn) || _reactionCooldown > 0f || _body.IsDead) return;
-            _reactionCooldown = LurkerRig.Tuning.ReactionCooldown;
+            // Leaping, coming out of a vent, grappling and dying ignore hits.
+            if (_state is State.Spawn or State.Jump or State.Grapple or State.Dead || _body.IsDead) return;
+            // GameObjectNecromorph::aiSuppressHitReaction.
+            if (_suppressed > 0f) return;
+            if (!IsUber && _reacting >= LurkerRig.Tuning.ReactionThreshold)
+            {
+                _suppressed = LurkerRig.Tuning.ReactionSuppression;
+                return;
+            }
+            // With its tentacles out any hit breaks its attack off, with the clip of the tentacle hit or else the middle
+            // one's (ActionDamageReactionLurker::start), and it draws them in (ActionAttackSequenceLurker::resume).
+            if (_state is State.Unfold or State.Ready or State.Attack or State.Fold || _state == State.React && _foldAfterReaction)
+            {
+                React(TentacleClip(zone), fold: true);
+                return;
+            }
             React(Random.Range(0, 3) switch { 0 => LurkerRig.Clips.Hit1, 1 => LurkerRig.Clips.Hit2, _ => LurkerRig.Clips.Hit3 }, fold: false);
         }
 
@@ -724,22 +738,27 @@ namespace DeadSpace.Gameplay.Enemies
                 return;
             }
             if (_state is State.Dead or State.Spawn or State.Jump) return;
-            var clip = zone switch
-            {
-                BodyZone.TentacleLeft => LurkerRig.Clips.SeverLeft,
-                BodyZone.TentacleRight => LurkerRig.Clips.SeverRight,
-                _ => LurkerRig.Clips.SeverMiddle,
-            };
             // A tentacle is only out during an attack: the sequence ends (ActionAttackSequenceLurker::resume after
             // DAMAGE_REACTION) and the others are drawn in.
-            React(clip, fold: _state is State.Unfold or State.Ready or State.Attack or State.Fold);
+            React(TentacleClip(zone), fold: _state is State.Unfold or State.Ready or State.Attack or State.Fold || _state == State.React && _foldAfterReaction);
         }
+
+        private static string TentacleClip(BodyZone zone) => zone switch
+        {
+            BodyZone.TentacleLeft => LurkerRig.Clips.SeverLeft,
+            BodyZone.TentacleRight => LurkerRig.Clips.SeverRight,
+            _ => LurkerRig.Clips.SeverMiddle,
+        };
+
+        private int _hurtSoundFrame = -1;
 
         private void React(string clip, bool fold)
         {
             _foldAfterReaction = fold;
             // ai::ActionDamageReaction::start: its damage sound plays as a reaction starts, not on every hit (sound flag 0x20).
-            _sounds?.PlayAttached(LurkerRig.Sounds.Hit, transform);
+            // Once for a hit that also takes a tentacle off.
+            if (_hurtSoundFrame != Time.frameCount) _sounds?.PlayAttached(LurkerRig.Sounds.Hit, transform);
+            _hurtSoundFrame = Time.frameCount;
             if (_state == State.Move || _state == State.Chase) _node = -1;
             Enter(State.React);
             _animator.Play(clip, 0.1f, restart: true);
@@ -764,7 +783,7 @@ namespace DeadSpace.Gameplay.Enemies
             AttackSlots.Free(this);
             Enter(State.Dead);
             if (_stasis != null) _stasis.End();
-            _animator.Speed = 1f;
+            _animator.Speed = _body.ClipRate;
             if (_collider != null) _collider.enabled = false;
             if (grappled) _playerGrapple?.Release(this);
             if (killedInGrapple)

@@ -130,7 +130,15 @@ namespace DeadSpace.Gameplay.Player
                     foreach (var t in _weapon.GetComponentsInChildren<Transform>(true))
                         if (t.name.EndsWith(GunCameraSuffix, System.StringComparison.Ordinal)) { _gunCameraNode = t; break; }
             }
-            if (_gunCameraNode == null || !IsAiming || !_gunCameraNode.gameObject.activeInHierarchy)
+            // The ripper's view rides the gun outright: the camera reads the node itself, once the aim has bent his arms.
+            // The corer's does while its beam runs.
+            var kind = _weapon != null && !IsHolding ? _weapon.Definition.Kind : WeaponKind.PlasmaCutter;
+            var ripper = kind == WeaponKind.Ripper && ThirdPersonCamera.RipperView;
+            var corer = kind == WeaponKind.Corer && ThirdPersonCamera.CorerView;
+            _camera.GunNode = ripper || corer ? _gunCameraNode : null;
+            _camera.RidesRipper = ripper;
+            _camera.GunHolds = _gunCameraNode != null && IsAiming && (ripper && _weapon.HoldsBlade || corer && _weapon.HoldsBeam);
+            if (ripper || _gunCameraNode == null || !IsAiming || !_gunCameraNode.gameObject.activeInHierarchy)
             {
                 _gunCameraKick = Vector3.zero;
                 _gunCameraFiring = false;
@@ -447,7 +455,8 @@ namespace DeadSpace.Gameplay.Player
         public event Action<string> SequenceStarted;
         public event Action<string> SequenceEnded;
 
-        public bool CanSlash => HasSaw && !InFullBodyAction && !_health.IsDead;
+        /// <summary>GameObjectPlayable::canSlash: he has it, isn't frozen (flag 2) and is in no other move.</summary>
+        public bool CanSlash => HasSaw && !Frozen && !InFullBodyAction && !_health.IsDead;
 
         /// <summary>
         /// Swings the plasma saw up at <paramref name="target"/> (AC_MELEE_UPWARDS_SLASH); <paramref name="onCut"/>
@@ -517,9 +526,9 @@ namespace DeadSpace.Gameplay.Player
 
         /// <summary>
         /// Whether Isaac is free to raise the locator (GameObjectPlayable::doLocatorMeshAnim: standing, or holding a
-        /// prop with kinesis, which he lets go of first).
+        /// prop with kinesis, which he lets go of first; canUseLocator: not while frozen, flag 0x20).
         /// </summary>
-        public bool CanUseLocator => !InFullBodyAction && !_health.IsDead;
+        public bool CanUseLocator => !Frozen && !InFullBodyAction && !_health.IsDead;
 
         /// <summary>The full-body clip playing (locator, pickup scene, slash), or null.</summary>
         public string SequenceClip => _sequenceClip;
@@ -808,6 +817,9 @@ namespace DeadSpace.Gameplay.Player
         }
 
         private bool _frozen;
+
+        /// <summary>GameObjectPlayable::canEnterRig: the RIG menu stays shut while he is frozen (flag 0x80).</summary>
+        public bool CanEnterRig => !Frozen && !_health.IsDead;
 
         /// <summary>
         /// He can walk but do nothing else: no aiming, shooting or other actions (setFreezeFlag with only the
@@ -1111,6 +1123,17 @@ namespace DeadSpace.Gameplay.Player
             return _velocity;
         }
 
+        /// <summary>
+        /// A clip's own travel (thrown by a brute's charge or a blast), over the floor and against walls only: Move
+        /// goes on holding him up meanwhile. The throw fell by itself once, and dropped him out of the level through
+        /// the holes in the floor's collision at the mines' tunnel doors, which he walks over.
+        /// </summary>
+        public void Carry(Vector3 step)
+        {
+            if (!_body.enabled || step.sqrMagnitude < 1e-10f) return;
+            _body.Move(_supported ? KeepOnFloor(step.normalized) * step.magnitude : step);
+        }
+
         // How far ahead of his feet the floor must go on, and how far it may drop at a step.
         // The probe is wider than the floor collision's gaps and notches (up to about 0.9 m) so they count as floor;
         // a real edge or pit still stops him.
@@ -1146,9 +1169,36 @@ namespace DeadSpace.Gameplay.Player
                 floor = candidate;
                 hit = true;
             }
-            if (!hit || floor.normal.y < 0.7f || floor.point.y < transform.position.y - GapSupportDrop) return false;
-            floorY = floor.point.y;
-            return true;
+            if (hit && floor.normal.y >= FloorNormal && floor.point.y >= transform.position.y - GapSupportDrop)
+            {
+                floorY = floor.point.y;
+                return true;
+            }
+            // Against a wall the ball meets the wall's side and never the floor by it (one mesh gives one hit).
+            return FloorAround(transform.position, 0.5f, GapSupportDrop, out floorY);
+        }
+
+        // Flatter than this is floor; the rest is wall.
+        private const float FloorNormal = 0.7f;
+
+        /// <summary>
+        /// The highest floor straight under the spot or the probe's rim around it, from <paramref name="above"/> over
+        /// it to <paramref name="below"/> under it. Rays, which pass a wall's side by.
+        /// </summary>
+        private bool FloorAround(Vector3 position, float above, float below, out float floorY)
+        {
+            floorY = float.NegativeInfinity;
+            var backfaces = Physics.queriesHitBackfaces;
+            Physics.queriesHitBackfaces = true;
+            for (var i = -1; i < 8; i++)
+            {
+                var from = position + Vector3.up * above;
+                if (i >= 0) from += Quaternion.Euler(0f, i * 45f, 0f) * Vector3.forward * LedgeProbeRadius;
+                if (Physics.Raycast(from, Vector3.down, out var hit, above + below, _floorMask, QueryTriggerInteraction.Ignore) &&
+                    hit.normal.y >= FloorNormal) floorY = Mathf.Max(floorY, hit.point.y);
+            }
+            Physics.queriesHitBackfaces = backfaces;
+            return !float.IsNegativeInfinity(floorY);
         }
 
         /// <summary>
@@ -1173,18 +1223,10 @@ namespace DeadSpace.Gameplay.Player
         /// No floor anywhere under the spot. The original's floor snap (GameObject::snapToFloor) then just leaves Isaac
         /// at his height, so he walks across: 06_titan_01's blood-room hallway has 44 m with no floor, only fog,
         /// corpses and the collision walls down its sides, and the edge guard stopped him at its start. A drop onto
-        /// floor further down is still a ledge.
+        /// floor further down is still a ledge. Only floor counts: a wall beside him over a hole (the connectors at
+        /// 02_mines_02's tunnel doors) was taken for one, and he dropped out of the level.
         /// </summary>
-        private bool NothingBelow(Vector3 position)
-        {
-            var origin = position + Vector3.up * LedgeProbeHeight;
-            var backfaces = Physics.queriesHitBackfaces;
-            Physics.queriesHitBackfaces = true;
-            var floor = Physics.SphereCast(origin, LedgeProbeRadius, Vector3.down, out _, LedgeProbeHeight + VoidDepth,
-                _floorMask, QueryTriggerInteraction.Ignore);
-            Physics.queriesHitBackfaces = backfaces;
-            return !floor;
-        }
+        private bool NothingBelow(Vector3 position) => !FloorAround(position, LedgeProbeHeight, VoidDepth, out _);
 
         private bool HasFloor(Vector3 velocity)
         {
