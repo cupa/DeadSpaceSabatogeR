@@ -36,6 +36,9 @@ namespace DeadSpace.UI.Screens
 
         private readonly IRig _rig;
 
+        /// <summary>The RIG button was pressed: the menu should close and play go on.</summary>
+        public event Action RigChosen;
+
         /// <summary>
         /// Whether the weapons show as it opens. Touch's pause button opens the pause list on its own (Hud state 2:
         /// HideRigWeapons, ShowPauseMenu); the keys open it with the weapons, there being no RIG on screen to pick
@@ -70,7 +73,10 @@ namespace DeadSpace.UI.Screens
                 rigButton.ShowOnly("BTN_", "BTN_ON", "BTN_REGION");
                 rigButton.ShowOnly("ICON_", "ICON_ON");
                 // Tapped, it closes the RIG and play goes on, as the touch game's RIG button does.
-                Clickable(rigButton, Close);
+                Clickable(rigButton, () =>
+                {
+                    if (IsOpen && !Popup.IsOpen) RigChosen?.Invoke();
+                });
             }
             _resume = Button(View.Child("BTN_PLAY_PAUSE"), "PLAY", Close, () => FocusOn(_resume));
             _restart = ListButton("BTN_RESTART", "BTN_RESTART", ShowRestart);

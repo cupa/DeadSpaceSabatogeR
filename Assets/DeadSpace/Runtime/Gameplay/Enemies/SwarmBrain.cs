@@ -124,7 +124,7 @@ namespace DeadSpace.Gameplay.Enemies
                     if (_animator.IsFinished) Rest();
                     break;
                 case State.Rest:
-                    if (TargetAlive) StartRun();
+                    if (HasTarget) StartRun();
                     break;
                 case State.Run:
                     UpdateRun(dt);
@@ -139,9 +139,10 @@ namespace DeadSpace.Gameplay.Enemies
             }
         }
 
-        private bool TargetAlive => _target != null && !_target.IsDead;
+        /// <summary>Someone to run at, dead or alive: ActionChasePlayerSwarm never asks whether Isaac still lives.</summary>
+        private bool HasTarget => _target != null;
 
-        /// <summary>Waits where it is (Isaac dead), idling.</summary>
+        /// <summary>Waits where it is, idling.</summary>
         private void Rest()
         {
             _state = State.Rest;
@@ -170,7 +171,7 @@ namespace DeadSpace.Gameplay.Enemies
 
         private void UpdateRun(float dt)
         {
-            if (!TargetAlive)
+            if (!HasTarget)
             {
                 Rest();
                 return;
@@ -236,7 +237,7 @@ namespace DeadSpace.Gameplay.Enemies
                 {
                     transform.position = hit.point;
                     if (_state == State.Thrown) _body.Kill();
-                    else if (TargetAlive) StartRun();
+                    else if (HasTarget) StartRun();
                     else Rest();
                     return;
                 }

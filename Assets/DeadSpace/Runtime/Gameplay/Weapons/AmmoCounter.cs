@@ -30,8 +30,8 @@ namespace DeadSpace.Gameplay.Weapons
         private int _shown = -1;
         private bool _shownMirrored;
         private float _digitFlip = Cell;
-        // The icon's size across (metres); the count's two digits are 0.14 m end to end.
-        private const float IconSize = 0.2f;
+        // The icon's size in metres: Tweaks 0x8c high, 109/84 of that wide (its picture's shape).
+        private const float IconHeight = 0.2f, IconWidth = IconHeight * 109f / 84f;
         private Renderer _icon;
         private Color _color = Normal;
 
@@ -47,30 +47,25 @@ namespace DeadSpace.Gameplay.Weapons
             if (_digits.Count == 0 || iconMaterial == null) return;
             var centre = FindDeep(transform, _weapon.Definition.AmmoLocator);
             Anchor = centre;
-            var digit = _digits[0].Length > 0 ? _digits[0][0] : null;
-            var digitMesh = digit != null ? digit.GetComponent<MeshFilter>()?.sharedMesh : null;
-            if (centre == null || digitMesh == null || digitMesh.vertexCount != 4) return;
+            if (centre == null) return;
 
-            // A copy of a digit quad, centred and grown to frame the count, its UVs spread over the whole icon.
-            var vertices = digitMesh.vertices;
-            var uvs = digitMesh.uv;
-            var middle = digitMesh.bounds.center;
-            var extent = Mathf.Max(digitMesh.bounds.size.x, digitMesh.bounds.size.y, digitMesh.bounds.size.z);
-            Vector2 uvMin = uvs[0], uvMax = uvs[0];
-            foreach (var uv in uvs) { uvMin = Vector2.Min(uvMin, uv); uvMax = Vector2.Max(uvMax, uv); }
+            // GameObjectPlayable::init: the game's unit quad (its texture running against its x) turned a quarter back
+            // about Y and Z, so it stands in the locator's own YZ plane, then scaled.
+            var vertices = new Vector3[4];
+            var uvs = new Vector2[4];
             for (var i = 0; i < 4; i++)
             {
-                vertices[i] = (vertices[i] - middle) * (IconSize / extent);
-                uvs[i] = new Vector2(Mathf.InverseLerp(uvMin.x, uvMax.x, uvs[i].x), Mathf.InverseLerp(uvMin.y, uvMax.y, uvs[i].y));
+                var x = i is 0 or 3 ? -0.5f : 0.5f;
+                var y = i < 2 ? 0.5f : -0.5f;
+                vertices[i] = DeadSpace.Import.CoordinateSystem.Position(0f, -x * IconWidth, y * IconHeight);
+                uvs[i] = new Vector2(0.5f - x, y + 0.5f);
             }
-            var mesh = new Mesh { name = "ReloadIcon", vertices = vertices, uv = uvs, triangles = digitMesh.triangles };
+            var mesh = new Mesh { name = "ReloadIcon", vertices = vertices, uv = uvs, triangles = new[] { 0, 1, 2, 0, 2, 3 } };
             mesh.RecalculateBounds();
 
             var icon = new GameObject("ReloadIcon");
             icon.transform.SetParent(centre, worldPositionStays: false);
-            icon.transform.SetPositionAndRotation(centre.position, digit.transform.rotation);
-            icon.transform.localScale = Vector3.one;
-            icon.layer = digit.gameObject.layer;
+            icon.layer = centre.gameObject.layer;
             icon.AddComponent<MeshFilter>().sharedMesh = mesh;
             _icon = icon.AddComponent<MeshRenderer>();
             _icon.sharedMaterial = iconMaterial;

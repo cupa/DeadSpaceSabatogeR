@@ -151,13 +151,18 @@ namespace DeadSpace.Gameplay.Enemies
                     if (TargetAlive && Distance() < aggroRange) Enter(State.Chase);
                     break;
                 case State.Chase:
-                    if (!TargetAlive)
+                    if (!HasTarget)
                     {
                         Enter(State.Idle);
                         break;
                     }
                     if (Distance() <= (_crawling ? CrawlAttackRange : AttackRange) && OnSameLevel)
                     {
+                        if (!TargetAlive)
+                        {
+                            Enter(State.Idle);
+                            break;
+                        }
                         // Its slam is an attack (ActionAttackExploder, melee slot): with no slot free it holds its
                         // ground facing Isaac until its turn comes.
                         if (AttackSlots.TryTake(this)) Enter(State.Attack);
@@ -177,11 +182,11 @@ namespace DeadSpace.Gameplay.Enemies
                     ApplyGravity(dt);
                     FaceTowards(_target.transform.position, dt);
                     if (!_attackLanded && InDamageWindow()) LandAttack();
-                    if (_state == State.Attack && _animator.IsFinished) Enter(State.Chase);
+                    if (_state == State.Attack && _animator.IsFinished) Enter(TargetAlive ? State.Chase : State.Idle);
                     break;
                 case State.React:
                     ApplyGravity(dt);
-                    if (_animator.IsFinished) Enter(State.Chase);
+                    if (_animator.IsFinished) Enter(TargetAlive ? State.Chase : State.Idle);
                     break;
                 case State.Spawn:
                     if (!_animator.IsFinished) break;
@@ -273,10 +278,10 @@ namespace DeadSpace.Gameplay.Enemies
         private void OnDamaged(BodyZone zone, float damage)
         {
             if (_state is State.Dead) return;
-            // GameObjectExploder::onDamageReceived: a blast, or something thrown into it, sets the sack off where it
-            // hangs; anything else on the sack cuts it loose (below).
-            if (zone == BodyZone.ArmLeft && HasSack &&
-                _body.LastSource is DamageSource.Explosion or DamageSource.ExplosiveCan or DamageSource.Kinesis)
+            // GameObjectExploder::onDamageReceived: a blast on that arm, or any hit on the sack itself, sets it off where
+            // it hangs; a hit further up the arm cuts it loose (below). Something thrown into the arm sets it off too.
+            if (zone == BodyZone.ArmLeft && HasSack && (_body.LastHitVolatile ||
+                _body.LastSource is DamageSource.Explosion or DamageSource.ExplosiveCan or DamageSource.Kinesis))
             {
                 Explode();
                 return;
@@ -320,11 +325,12 @@ namespace DeadSpace.Gameplay.Enemies
         private void OnDied()
         {
             AttackSlots.Free(this);
-            // A dead exploder's sack still goes off when shot (DismembermentComponent::onHit), not by stasis.
+            // A dead exploder's sack still goes off when shot (DismembermentComponent::onHit), not by stasis nor by a
+            // blast.
             if (HasSack)
             {
                 _body.KeepHittableAfterDeath(BodyZone.ArmLeft);
-                _body.HitAfterDeath += (_, hit) => { if (hit.Source != DamageSource.None) Explode(); };
+                _body.HitAfterDeath += (_, hit) => { if (hit.Source is not (DamageSource.None or DamageSource.Explosion or DamageSource.ExplosiveCan)) Explode(); };
             }
             _state = State.Dead;
             if (_stasis != null) _stasis.End();
@@ -336,6 +342,12 @@ namespace DeadSpace.Gameplay.Enemies
         }
 
         private bool TargetAlive => _target != null && !_target.IsDead;
+
+        /// <summary>
+        /// Someone to go for, dead or alive: a chase under way runs on to Isaac's body, and only then does it
+        /// stand idle (ActionDecideExploder::resume).
+        /// </summary>
+        private bool HasTarget => _target != null;
 
         private float Distance()
         {
@@ -357,7 +369,7 @@ namespace DeadSpace.Gameplay.Enemies
             _animator.Play(ChaseClip(), 0.2f);
         }
 
-        private bool ShouldRun() => !_crawling && TargetAlive && Distance() > RunBeyond;
+        private bool ShouldRun() => !_crawling && HasTarget && Distance() > RunBeyond;
 
         private string ChaseClip() => _crawling ? ExploderRig.Clips.Crawl : _running ? ExploderRig.Clips.Run : ExploderRig.Clips.Walk;
 

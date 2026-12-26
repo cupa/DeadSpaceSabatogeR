@@ -28,6 +28,8 @@ namespace DeadSpace.DataSource
             _settings = _store.Load();
             _settings.apkPath ??= "";
             _settings.ipaPath ??= "";
+            _settings.apkPath = FilePicking.PhoneGameFiles.Find(_settings.apkPath, FilePicking.PhoneGameFiles.Folder);
+            _settings.ipaPath = FilePicking.PhoneGameFiles.Find(_settings.ipaPath, FilePicking.PhoneGameFiles.Folder);
         }
 
         public string SavedApkPath => _settings.apkPath;

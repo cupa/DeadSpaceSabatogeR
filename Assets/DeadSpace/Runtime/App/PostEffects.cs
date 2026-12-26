@@ -23,8 +23,9 @@ namespace DeadSpace.App
 
         // Bloom on glowing things only. The art is lit in its textures, so lit walls already reach full white; the
         // threshold (1.4, about 2 in linear terms, whose soft knee starts at 1) keeps everything up to white out
-        // of it. Additive layers (lights, screens, holograms, the RIG, muzzle flashes) are pushed past white by
-        // _DeadSpaceGlow (the shader multiplies them by 1 + it), and those are what bloom.
+        // of it. Additive layers (lights, screens, holograms, muzzle flashes) and the RIG's displays (_Glow) are pushed
+        // past white by _DeadSpaceGlow where they are full bright (up to 1 + it times), and those are what bloom; their
+        // fainter parts look the same with bloom on or off.
         private const float BloomThreshold = 1.4f;
         private static readonly float[] BloomIntensity = { 0f, 0.8f, 2f };
         private static readonly float[] GlowBoost = { 0f, 1f, 2.5f };

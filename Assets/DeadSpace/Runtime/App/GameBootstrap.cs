@@ -100,6 +100,8 @@ namespace DeadSpace.App
                 return;
             }
             DontDestroyOnLoad(gameObject);
+            // Played with a controller, a phone's screen isn't touched for a long time: keep it on.
+            if (Application.isMobilePlatform) Screen.sleepTimeout = SleepTimeout.NeverSleep;
             _document = GetComponent<UIDocument>();
             // Controller button icons for every prompt (<sprite> tags in the UI's text).
             if (!PadIcons.Install(_document.panelSettings)) UnityEngine.Debug.LogWarning("Controller icons unavailable; prompts name the buttons instead.");
@@ -258,7 +260,8 @@ namespace DeadSpace.App
             DisplayOptions.OpenOverridesFolder = OpenOverridesFolder;
             // Every texture of this data as a named PNG to copy from (TextureOverrides/Original Textures), with the
             // folder's README: in the background, once per set of game data.
-            StartCoroutine(ExportOriginalTextures(files));
+            // Not on a phone, whose storage and battery it would use for files few would copy from there.
+            if (!Application.isMobilePlatform) StartCoroutine(ExportOriginalTextures(files));
             ServiceRegistry.Register(_assets);
 
             _levels = new LevelLoader(files, _assets.Models, _assets.Meshes, _assets.Materials);
@@ -326,13 +329,20 @@ namespace DeadSpace.App
             _touchRig.MarkerTapped += () => _input.Touch.LocatorPressed = true;
             _touchRig.PauseTapped += () =>
             {
-                if (_player == null || !_player.CanEnterRig) return;
+                if (_menu != null || _player == null || !_player.CanEnterRig) return;
                 _touchRig.Close();
                 _rigScreen.WeaponsShown = false;
                 OpenMenu(_rigScreen);
             };
             _touchRig.ResumeTapped += () => _menu?.Close();
             _touchRig.RigFromPauseTapped += () => _menu?.Close();
+            // The list's own RIG button does the same: with the touch pause list up, back to play with the RIG open.
+            _rigScreen.RigChosen += () =>
+            {
+                var paused = !_rigScreen.WeaponsShown;
+                _rigScreen.Close();
+                if (paused && _input.CurrentDevice == ControlDevice.Touch) _touchRig?.Open();
+            };
             // The RIG menu's Help: the front end's help page over the paused game, back to the RIG menu.
             _gameHelp = new TextScreen(layouts, _document.rootVisualElement, "UI_HELP_PAUSE", "UI_HELP");
             _gameHelp.Root.style.backgroundColor = new Color(0f, 0f, 0f, 0.6f);
@@ -379,6 +389,8 @@ namespace DeadSpace.App
                 _grapple != null && _grapple.IsActive && _grapple.Prompt == GrapplePrompt.Swipe && _grapple.Enemy != null
                     ? _grapple.Enemy.SwipeAngle * Mathf.Rad2Deg
                     : (float?)null;
+            _touch.Struggling = IsStruggling;
+            _touch.StruggleTouch = OnStruggleTouch;
             _touch.CanStomp = () => StompInReach(out _);
             _touch.CanSlash = () => CutInReach(out _);
             _input.KinesisHolding = () => _player != null && _player.HoldingKinesis;
@@ -968,7 +980,8 @@ namespace DeadSpace.App
                 !DementiaBatteryScript.Stopped &&
                 (_input.InventoryPressed || _input.PausePressed))
             {
-                _rigScreen.WeaponsShown = true;
+                // Touch's (Android's Back) is the pause button's list: the RIG buttons beside it have the weapons.
+                _rigScreen.WeaponsShown = _input.CurrentDevice != ControlDevice.Touch;
                 OpenMenu(_rigScreen);
             }
             UpdateInteractIcon();

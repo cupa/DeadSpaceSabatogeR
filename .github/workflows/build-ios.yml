@@ -1,0 +1,53 @@
+# Builds the iPhone and iPad app.
+#
+# Unity writes the Xcode project on Windows (Dead Space > Build > iOS); only a Mac can compile it. Packaging/build-ios.sh
+# puts the project on this repository's "ios-build" pre-release and starts this, which compiles it on GitHub's Mac and
+# puts DeadSpaceSabatogeR.ipa back there. The app isn't signed (no Apple developer account): whoever installs it signs it
+# with their own Apple ID, using a tool such as Sideloadly or AltStore.
+#
+# Only runs when started. On a private repository the Mac minutes come out of the account's Actions allowance.
+name: Build iOS app
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Download the Xcode project
+        run: |
+          gh release download ios-build --repo "$GITHUB_REPOSITORY" --pattern xcode.tar.gz
+          mkdir xcode && tar -xzf xcode.tar.gz -C xcode
+
+      - name: Compile
+        run: |
+          cd xcode
+          # Windows doesn't keep which files are programs.
+          find . -name '*.sh' -exec chmod +x {} +
+          chmod -R +x Il2CppOutputProject/IL2CPP/build 2>/dev/null || true
+          find . -name usymtool -o -name usymtoolarm64 | xargs -I{} chmod +x {}
+          xcodebuild -version
+          set -o pipefail
+          xcodebuild -project Unity-iPhone.xcodeproj -scheme Unity-iPhone -configuration Release -sdk iphoneos \
+            -destination generic/platform=iOS -derivedDataPath ../derived \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= ENABLE_BITCODE=NO build > ../build.log 2>&1 \
+            || { grep -nE 'error:|fatal|FAILED' ../build.log | head -60; tail -40 ../build.log; exit 1; }
+
+      - name: Package the .ipa
+        run: |
+          app=$(find derived/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -n 1)
+          test -n "$app"
+          mkdir Payload && cp -R "$app" Payload/
+          # Unity's empty placeholder (no code in it, nothing loads it). It comes signed by Unity in a way the signing
+          # tools leave behind, and the iPhone then refuses the whole app (0xe8008001).
+          rm -rf "Payload/$(basename "$app")/Frameworks/UnityRuntime.framework"
+          zip -qry DeadSpaceSabatogeR.ipa Payload
+          ls -la DeadSpaceSabatogeR.ipa
+          gh release upload ios-build DeadSpaceSabatogeR.ipa --repo "$GITHUB_REPOSITORY" --clobber

@@ -66,8 +66,7 @@ namespace DeadSpace.Gameplay.Level
                 DeadSpace.Animation.KeyframeSampler.Sample(entry.Sequence, Mathf.Repeat(_timeMs, entry.Sequence.Duration), _value);
                 if (entry.Property == DeadSpace.Formats.M3g.M3gAnimationProperty.TextureOffset)
                 {
-                    // Texture space is upside down relative to Unity's, so V is mirrored.
-                    entry.Material.SetTextureOffset(BaseMap, new Vector2(_value[0], -_value[1]));
+                    entry.Material.SetTextureOffset(BaseMap, DeadSpace.Import.CoordinateSystem.TextureOffset(_value[0], _value[1]));
                 }
                 else
                 {
@@ -100,7 +99,7 @@ namespace DeadSpace.Gameplay.Level
             UpdateMaterials();
             // GameWorld::update: the offset is (time mod period) / period, period = 1 / speed.
             foreach (var (material, perMs) in _scrolls)
-                material.SetTextureOffset(BaseMap, new Vector2(Frac(_timeMs * perMs.x), -Frac(_timeMs * perMs.y)));
+                material.SetTextureOffset(BaseMap, DeadSpace.Import.CoordinateSystem.TextureOffset(Frac(_timeMs * perMs.x), Frac(_timeMs * perMs.y)));
             for (var i = 0; i < _entries.Count; i++)
             {
                 var entry = _entries[i];

@@ -59,8 +59,7 @@ namespace DeadSpace.Gameplay.Weapons
             if (_scroll != null && _scroll.Duration > 0)
             {
                 KeyframeSampler.Sample(_scroll, _age * 1000f % _scroll.Duration, _value);
-                // Texture space is upside down relative to Unity's, so V is mirrored.
-                offset = new Vector2(_value[0], -_value[1]);
+                offset = DeadSpace.Import.CoordinateSystem.TextureOffset(_value[0], _value[1]);
             }
             var alpha = Mathf.Clamp01((_life - _age) / FadeSeconds);
             for (var i = 0; i < _renderers.Length; i++)

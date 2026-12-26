@@ -1,6 +1,6 @@
 # Dead Space SabatogeR: feature list
 
-A PC, Mac and Steam Deck runtime for the 2011 mobile *Dead Space*. You bring your own APK or IPA. No game content is shipped. This list covers only what the port adds; everything the original game had is there too.
+A PC, Mac, Steam Deck, Android, iPhone and iPad runtime for the 2011 mobile *Dead Space*. You bring your own APK or IPA. No game content is shipped. This list covers only what the port adds; everything the original game had is there too.
 
 ## Your own copy
 
@@ -61,6 +61,11 @@ For left-handed players, each a setting of its own:
 - Native Linux build.
 - Tilt alt fire uses the Deck's own motion sensor, and shake to jump is tuned to it.
 - Touchscreen play in Game Mode and Desktop Mode, including in menus and on the loading screen. No Steam Input setting needed: the game turns on the Deck's native touch itself.
+
+## Android, iPhone and iPad
+
+- Android build (64-bit ARM).
+- iPhone and iPad build, unsigned: you sign it with your own Apple ID, using a tool such as Sideloadly.
 
 ## Quality of life
 

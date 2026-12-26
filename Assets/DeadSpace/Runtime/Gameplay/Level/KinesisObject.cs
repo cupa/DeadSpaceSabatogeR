@@ -326,7 +326,7 @@ namespace DeadSpace.Gameplay.Level
         private const float EnemyHitInterval = 0.5f;
         // What it keeps of its speed after slamming into one.
         private const float EnemyHitBounce = 0.3f;
-        private static readonly RaycastHit[] EnemyHits = new RaycastHit[8];
+        private static readonly RaycastHit[] EnemyHits = new RaycastHit[32];
         private float _nextEnemyHit;
 
         /// <summary>Thrown and still flying fast enough to hurt a necromorph it meets.</summary>
@@ -351,10 +351,16 @@ namespace DeadSpace.Gameplay.Level
             var count = Physics.SphereCastNonAlloc(from, radius, direction, EnemyHits, speed * Time.fixedDeltaTime + radius,
                 1 << layer, QueryTriggerInteraction.Collide);
             var best = -1;
+            var bestVolatile = false;
             for (var i = 0; i < count; i++)
             {
                 if (EnemyHits[i].collider.GetComponentInParent<Enemies.NecromorphBody>() is not { IsDead: false }) continue;
-                if (best < 0 || EnemyHits[i].distance < EnemyHits[best].distance) best = i;
+                // An exploder's sack anywhere in its way goes first: the arm and body beside it are as near or nearer.
+                var isVolatile = EnemyHits[i].collider.TryGetComponent<Enemies.Hitbox>(out var part) && part.Volatile;
+                if (best >= 0 && bestVolatile && !isVolatile) continue;
+                if (best >= 0 && bestVolatile == isVolatile && EnemyHits[i].distance >= EnemyHits[best].distance) continue;
+                best = i;
+                bestVolatile = isVolatile;
             }
             if (best < 0) return;
 

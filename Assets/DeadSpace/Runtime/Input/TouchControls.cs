@@ -37,12 +37,14 @@ namespace DeadSpace.Input
         private readonly TouchGestures _gestures = new();
         private readonly List<TouchPoint> _touches = new();
         private readonly List<TouchSpot> _spots = new();
+        // Every spot met, for good: a finger remembers its spot by its place here from landing to lifting, while the
+        // spots on screen come, go and change order.
         private readonly List<(ITouchSpotSource Source, int Id)> _spotOwners = new();
         private readonly List<TouchSpot> _gathered = new();
         private readonly List<ITouchSpotSource> _sources = new();
         private GameInput _input;
         private float _idle;
-        private bool _wasTouch;
+        private bool _wasTouch, _wasMenu;
 
         /// <summary>The weapon can be raised now (armed, nothing in the way).</summary>
         public Func<bool> CanRaise { get; set; }
@@ -57,6 +59,16 @@ namespace DeadSpace.Input
         /// down towards screen right), or null while no swipe counts.
         /// </summary>
         public Func<float?> GrappleSwipeDegrees { get; set; }
+        /// <summary>
+        /// Fingers coming down are his struggle now and do nothing else (GameObjectPlayable::onEvent in the grapple
+        /// states: swarm creatures on him, or a creature to be pushed off by tapping).
+        /// </summary>
+        public Func<bool> Struggling { get; set; }
+        /// <summary>
+        /// A finger came down at this screen point while <see cref="Struggling"/>; true if it counts as a push
+        /// (Interact), false if it was dealt with, or did nothing.
+        /// </summary>
+        public Func<Vector2, bool> StruggleTouch { get; set; }
         /// <summary>Something is in reach of a stomp (Hud::updateHUD: env flag 0xc and canStomp).</summary>
         public Func<bool> CanStomp { get; set; }
         /// <summary>Something is in reach of the saw (env flag 0x10 and canSlash).</summary>
@@ -141,17 +153,21 @@ namespace DeadSpace.Input
                 _input.ReportTouch((_gestures.NewTouch && _freshTouch) || _movingTouch);
             }
             var touch = _input.CurrentDevice == ControlDevice.Touch;
+            var menuChanged = _wasMenu != _input.IsMenuMode;
+            _wasMenu = _input.IsMenuMode;
             if (!touch || _input.IsMenuMode)
             {
                 // Menus take touches as clicks; another device takes over altogether.
                 if (_wasTouch || !touch) Release(intents);
                 _wasTouch = touch && !_input.IsMenuMode;
+                if (menuChanged) _scheme.SpendFingers();
                 // Buttons that stay up over a menu (the RIG and play buttons beside the pause list) still take taps.
                 if (touch) TapMenuSpots();
                 ReadPadTilt();
                 return;
             }
             _wasTouch = true;
+            if (menuChanged) _scheme.SpendFingers();
 
             GatherSpots();
             _scheme.Update(_touches, new Vector2(Screen.width, Screen.height), Time.unscaledTime, _spots, intents.Aiming);
@@ -168,6 +184,13 @@ namespace DeadSpace.Input
             intents.Running = frame.Run;
             intents.LookDegrees = frame.Look * LookDegreesPerPixel;
             intents.QuickTurnPressed = frame.QuickTurn;
+            if (Struggling != null && Struggling())
+            {
+                foreach (var point in frame.Landings)
+                    if (StruggleTouch != null && StruggleTouch(point)) intents.InteractPressed = true;
+                UpdateAim(intents, false);
+                return;
+            }
             ReadSwipe(frame, intents);
             foreach (var index in frame.SpotTaps)
                 if (index >= 0 && index < _spotOwners.Count)
@@ -204,12 +227,22 @@ namespace DeadSpace.Input
             if (_padMotion.Tilted) _input.TiltAltFire = true;
         }
 
+        // Phones report 15 times a second unless asked for more: too few to time a flick of the wrist (TiltShake.RollRate).
+        private const float SensorHz = 60f;
+
+        private static void Wake(Accelerometer sensor)
+        {
+            if (sensor.enabled) return;
+            InputSystem.EnableDevice(sensor);
+            sensor.samplingFrequency = SensorHz;
+        }
+
         private bool TryReadMotion(out Vector3 reading)
         {
             var sensor = Accelerometer.current;
             if (sensor != null)
             {
-                if (!sensor.enabled) InputSystem.EnableDevice(sensor);
+                Wake(sensor);
                 reading = ToScreen(sensor.acceleration.ReadValue());
                 return true;
             }
@@ -223,7 +256,7 @@ namespace DeadSpace.Input
             var sensor = Accelerometer.current;
             if (sensor != null)
             {
-                if (!sensor.enabled) InputSystem.EnableDevice(sensor);
+                Wake(sensor);
                 reading = ToScreen(sensor.acceleration.ReadValue());
             }
             // The Steam Deck's sensor, which Unity doesn't see (already in the screen's frame: the Deck is landscape).
@@ -234,8 +267,11 @@ namespace DeadSpace.Input
             if (_motion.Shaken) intents.JumpPressed = true;
         }
 
-        /// <summary>A reading in the device's own frame (its natural orientation) turned to the screen's.</summary>
-        private static Vector3 ToScreen(Vector3 g) => Screen.orientation switch
+        /// <summary>
+        /// A reading in the device's own frame (its natural orientation) turned to the screen's. The Input System does
+        /// this itself unless its setting is off; turning it again would leave it a quarter turn or more out.
+        /// </summary>
+        private static Vector3 ToScreen(Vector3 g) => InputSystem.settings.compensateForScreenOrientation ? g : Screen.orientation switch
         {
             ScreenOrientation.LandscapeLeft => new Vector3(-g.y, g.x, g.z),
             ScreenOrientation.LandscapeRight => new Vector3(g.y, -g.x, g.z),
@@ -355,17 +391,21 @@ namespace DeadSpace.Input
         private void GatherSpots()
         {
             _spots.Clear();
-            _spotOwners.Clear();
             foreach (var source in _sources)
             {
                 _gathered.Clear();
                 source.AddSpots(_gathered);
                 foreach (var spot in _gathered)
-                {
-                    _spotOwners.Add((source, spot.Id));
-                    _spots.Add(new TouchSpot(_spots.Count, spot.Centre, spot.Radius));
-                }
+                    _spots.Add(new TouchSpot(OwnerIndex(source, spot.Id), spot.Centre, spot.Radius, spot.Easy));
             }
+        }
+
+        private int OwnerIndex(ITouchSpotSource source, int id)
+        {
+            for (var i = 0; i < _spotOwners.Count; i++)
+                if (_spotOwners[i].Id == id && ReferenceEquals(_spotOwners[i].Source, source)) return i;
+            _spotOwners.Add((source, id));
+            return _spotOwners.Count - 1;
         }
 
         private void Release(TouchIntents intents)

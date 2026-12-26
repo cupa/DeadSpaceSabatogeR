@@ -367,13 +367,18 @@ namespace DeadSpace.Gameplay.Enemies
                     break;
 
                 case State.Chase:
-                    if (!TargetAlive)
+                    if (!HasTarget)
                     {
                         Enter(State.Idle);
                         break;
                     }
                     if (DistanceToTarget() <= (_crawling ? crawlAttackRange : attackRange) && TargetOnSameLevel && CanAttack)
                     {
+                        if (!TargetAlive)
+                        {
+                            NextMove();
+                            break;
+                        }
                         if (Random.value < GrappleChance && TryGrapple(fromPlayDead: false)) break;
                         if (AttackSlots.TryTake(this)) Enter(State.Attack);
                         else WaitTurn();
@@ -391,9 +396,9 @@ namespace DeadSpace.Gameplay.Enemies
 
                 case State.Wait:
                     ApplyGravity(dt);
-                    if (TargetAlive) FaceTowards(_target.transform.position, dt);
+                    if (HasTarget) FaceTowards(_target.transform.position, dt);
                     _waitLeft -= dt;
-                    if (_waitLeft <= 0f) Enter(TargetAlive ? State.Chase : State.Idle);
+                    if (_waitLeft <= 0f) NextMove();
                     break;
 
                 case State.Grapple:
@@ -409,7 +414,7 @@ namespace DeadSpace.Gameplay.Enemies
 
                 case State.React:
                     ApplyGravity(dt);
-                    if (_animator.IsFinished) Enter(State.Chase);
+                    if (_animator.IsFinished) NextMove();
                     break;
 
                 case State.Strafe:
@@ -472,6 +477,12 @@ namespace DeadSpace.Gameplay.Enemies
             (_body.IsSevered(BodyZone.Head) && (_body.IsSevered(BodyZone.LegLeft) || _body.IsSevered(BodyZone.LegRight)));
 
         private bool TargetAlive => _target != null && !_target.IsDead;
+
+        /// <summary>
+        /// Someone to go for, dead or alive: the original's chase, sidestep and retreat never ask
+        /// whether Isaac still lives, only its attacks do (ActionDecideSlasher::canAttack).
+        /// </summary>
+        private bool HasTarget => _target != null;
 
         /// <summary>ActionPlayDead::update: within 2.5 m (in 3D) and in front of it.</summary>
         private bool PlayerInWakeRange()
@@ -595,7 +606,7 @@ namespace DeadSpace.Gameplay.Enemies
             if (_state != State.Grapple) return;
             transform.position = new Vector3(transform.position.x, GrappleSpot.y, transform.position.z);
             _controller.enabled = true;
-            Enter(TargetAlive ? State.Chase : State.Idle);
+            NextMove();
             if (_crawling || !(_body.IsSevered(BodyZone.LegLeft) || _body.IsSevered(BodyZone.LegRight))) return;
             // A leg lost while it held on: it goes down now.
             _crawling = true;
@@ -690,7 +701,7 @@ namespace DeadSpace.Gameplay.Enemies
                     break;
                 case State.Strafe:
                     _strafeLeft = Random.value < 0.5f;
-                    _strafeOnce = TargetAlive && DistanceToTarget() <= StrafeCombatRange &&
+                    _strafeOnce = HasTarget && DistanceToTarget() <= StrafeCombatRange &&
                                   _animator.Set.IndexOf(SlasherRig.Clips.StrafeLeftCombat) >= 0;
                     _animator.Play(_strafeOnce
                         ? _strafeLeft ? SlasherRig.Clips.StrafeLeftCombat : SlasherRig.Clips.StrafeRightCombat
@@ -769,13 +780,26 @@ namespace DeadSpace.Gameplay.Enemies
         /// </summary>
         private void AfterAttack()
         {
-            if (_crawling || !TargetAlive)
+            if (_crawling || !HasTarget)
             {
-                Enter(TargetAlive ? State.Chase : State.Idle);
+                if (HasTarget && !TargetAlive) WaitTurn();
+                else Enter(HasTarget ? State.Chase : State.Idle);
                 return;
             }
             if (Random.value < StrafeAfterAttackChance) StartStrafe(StrafeAfterAttackTime);
             else StartRetreat(Random.value < SlasherRetreatChance);
+        }
+
+        /// <summary>
+        /// ActionDecideSlasher::resume once a move is over: after Isaac again while he lives. Over his body it can't
+        /// attack (canAttack), so within reach it does as after a swing, and further off it waits as for its turn.
+        /// </summary>
+        private void NextMove()
+        {
+            if (!HasTarget) Enter(State.Idle);
+            else if (TargetAlive) Enter(State.Chase);
+            else if (DistanceToTarget() <= attackRange && TargetOnSameLevel && CanSee(_target.transform.position)) AfterAttack();
+            else WaitTurn();
         }
 
         private void StartStrafe(float seconds)
@@ -835,13 +859,13 @@ namespace DeadSpace.Gameplay.Enemies
             {
                 case RetreatPhase.Into:
                     ApplyGravity(dt);
-                    if (TargetAlive) FaceTowards(_target.transform.position, dt);
+                    if (HasTarget) FaceTowards(_target.transform.position, dt);
                     if (_animator.IsFinished) BeginRetreatHop();
                     break;
                 case RetreatPhase.Back:
-                    if (TargetAlive) FaceTowards(_target.transform.position, dt);
+                    if (HasTarget) FaceTowards(_target.transform.position, dt);
                     _retreatLeft -= dt;
-                    var away = TargetAlive ? transform.position - _target.transform.position : -transform.forward;
+                    var away = HasTarget ? transform.position - _target.transform.position : -transform.forward;
                     away.y = 0f;
                     away = away.sqrMagnitude > 1e-4f ? away.normalized : -transform.forward;
                     _verticalSpeed = _controller.isGrounded ? -1f : _verticalSpeed - gravity * dt;
@@ -849,7 +873,7 @@ namespace DeadSpace.Gameplay.Enemies
                     if (_retreatLeft > 0f) break;
                     if (!_retreatStands)
                     {
-                        Enter(TargetAlive ? State.Chase : State.Idle);
+                        NextMove();
                         break;
                     }
                     _retreatPhase = RetreatPhase.Stand;
@@ -862,11 +886,11 @@ namespace DeadSpace.Gameplay.Enemies
                     if (_retreatLeft > 0f) break;
                     _retreatPhase = RetreatPhase.ToIdle;
                     if (!_animator.Play(SlasherRig.Clips.CombatIdleToStandingIdle, 0.15f, restart: true))
-                        Enter(TargetAlive ? State.Chase : State.Idle);
+                        NextMove();
                     break;
                 case RetreatPhase.ToIdle:
                     ApplyGravity(dt);
-                    if (_animator.IsFinished) Enter(TargetAlive ? State.Chase : State.Idle);
+                    if (_animator.IsFinished) NextMove();
                     break;
             }
         }
@@ -878,9 +902,9 @@ namespace DeadSpace.Gameplay.Enemies
         private void UpdateStrafe(float dt)
         {
             _strafeTimeLeft -= dt;
-            if (!TargetAlive || (_strafeOnce ? _animator.IsFinished : _strafeTimeLeft <= 0f))
+            if (!HasTarget || (_strafeOnce ? _animator.IsFinished : _strafeTimeLeft <= 0f))
             {
-                Enter(TargetAlive ? State.Chase : State.Idle);
+                NextMove();
                 return;
             }
             FaceTowards(_target.transform.position, dt);
@@ -1026,7 +1050,7 @@ namespace DeadSpace.Gameplay.Enemies
             MoveTowards(_target.transform.position, dt, _crawling ? crawlSpeed : _running ? runSpeed : walkSpeed);
         }
 
-        private bool ShouldRun() => !_crawling && TargetAlive && DistanceToTarget() > RunBeyond;
+        private bool ShouldRun() => !_crawling && HasTarget && DistanceToTarget() > RunBeyond;
 
         private string ChaseClip() =>
             _crawling ? SlasherRig.Clips.Crawl

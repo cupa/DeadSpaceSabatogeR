@@ -27,10 +27,12 @@ namespace DeadSpace.Gameplay.Enemies
             new(BodyZone.Torso, new[] { "J_pelvis", "J_spine", "J_head" }, "mesh_exploder_body", torso, 0.25f, canSever: false),
             new(BodyZone.LegLeft, new[] { "J_upper_leg", "J_lower_leg", "J_foot" }, "mesh_exploder_leg", leg.Health, 0.12f, true, leg.Scale, leg.OnSever),
             new(BodyZone.ArmRight, new[] { "J_Right_upper_arm", "J_Right_lower_arm", "J_Right_hand" }, "mesh_exploder_arm", limb.Health, 0.09f, true, limb.Scale, limb.OnSever),
-            // The sack comes off at the first hit as a live explosive Isaac can lift and throw (GameObjectLimb with
-            // 0x244); blast or a thrown object sets it off where it hangs (GameObjectExploder::onDamageReceived).
+            // Hit on the arm, the sack comes off at the first hit as a live explosive Isaac can lift and throw
+            // (GameObjectLimb with 0x244). Hit on the sack itself, a ball half a metre about its hand (initExploder's
+            // fifth segment, Tweaks 0x674), or by a blast anywhere on that arm, it goes off where it hangs
+            // (GameObjectExploder::onDamageReceived).
             new(BodyZone.ArmLeft, new[] { "J_Left_upper_exploding_arm", "J_Left_lower_exploding_arm", "J_Left_hand1_exploding_arm" }, "mesh_exploder_sack", 0.1f, 0.16f,
-                severedLimbSupportsKinesis: true, severedLimbExplodes: true),
+                severedLimbSupportsKinesis: true, severedLimbExplodes: true, volatileBone: SackNode, volatileRadius: 0.5f),
         };
 
         public static class Clips

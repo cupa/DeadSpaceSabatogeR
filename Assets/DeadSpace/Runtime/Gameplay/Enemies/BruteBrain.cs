@@ -402,7 +402,7 @@ namespace DeadSpace.Gameplay.Enemies
 
         private void UpdateChase(float dt)
         {
-            if (!TargetAlive)
+            if (!HasTarget)
             {
                 Enter(State.Idle);
                 return;
@@ -472,7 +472,7 @@ namespace DeadSpace.Gameplay.Enemies
         /// </summary>
         private void Decide()
         {
-            if (!TargetAlive)
+            if (!HasTarget)
             {
                 Enter(State.Idle);
                 return;
@@ -494,7 +494,7 @@ namespace DeadSpace.Gameplay.Enemies
         private void UpdateCharge(float dt)
         {
             _timer += dt;
-            if (_timer < ChargeSteerSeconds && TargetAlive)
+            if (_timer < ChargeSteerSeconds && HasTarget)
             {
                 var to = _target.transform.position - transform.position;
                 to.y = 0f;
@@ -504,7 +504,7 @@ namespace DeadSpace.Gameplay.Enemies
             var forward = transform.forward;
             _verticalSpeed = _controller.isGrounded ? -1f : _verticalSpeed - gravity * dt;
             var flags = _controller.Move((forward * chargeSpeed + Vector3.up * _verticalSpeed) * dt);
-            if (TargetAlive)
+            if (HasTarget)
             {
                 var toTarget = _target.transform.position - transform.position;
                 toTarget.y = 0f;
@@ -563,7 +563,7 @@ namespace DeadSpace.Gameplay.Enemies
         /// <summary>After a charge (ActionDecideBrute::resume → startQuickTurn): round to him if he is behind it.</summary>
         private void TurnToTarget()
         {
-            if (TargetAlive)
+            if (HasTarget)
             {
                 var to = _target.transform.position - transform.position;
                 to.y = 0f;
@@ -623,7 +623,7 @@ namespace DeadSpace.Gameplay.Enemies
                     // ActionChasePlayer::start: a walk or a run is settled here, so thinking again mid-chase (its 5 s
                     // time limit) goes on in the same stride unless he has come near.
                     _runCheckIn = RunCheckSeconds;
-                    _running = !_crawling && TargetAlive && ShouldRun();
+                    _running = !_crawling && HasTarget && ShouldRun();
                     if (_animator.CurrentClip != ChaseClip()) _animator.Play(ChaseClip(), 0.2f);
                     break;
                 case State.PrepareCharge:
@@ -658,13 +658,14 @@ namespace DeadSpace.Gameplay.Enemies
         private void Strike()
         {
             _attackLanded = true;
-            if (!TargetAlive) return;
+            if (!HasTarget) return;
             if (_state == State.Spit)
             {
                 var from = (_mouth != null ? _mouth.position : transform.position + Vector3.up) + transform.forward * 0.5f;
                 _spit?.Invoke(from, _target.transform.position + Vector3.up * 1.1f);
                 return;
             }
+            if (!TargetAlive) return;
             var toTarget = _target.transform.position - transform.position;
             toTarget.y = 0f;
             if (toTarget.magnitude > AttackRange + 0.6f || Vector3.Angle(transform.forward, toTarget) > AttackArcDegrees) return;
@@ -751,6 +752,12 @@ namespace DeadSpace.Gameplay.Enemies
         }
 
         private bool TargetAlive => _target != null && !_target.IsDead;
+
+        /// <summary>
+        /// Someone to go for, dead or alive: nothing it decides asks whether Isaac still lives
+        /// (ActionDecideBrute::resume and startAttack), so it goes on at his body.
+        /// </summary>
+        private bool HasTarget => _target != null;
 
         private float Distance()
         {

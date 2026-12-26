@@ -30,6 +30,7 @@ namespace DeadSpace.Gameplay.Player
                 {
                     _material = new Material(shared[i]) { name = "isaac_stasis_gauge (rig)" };
                     if (texture != null) _material.SetTexture(BaseMap, texture);
+                    _material.SetFloat(RigHealthDisplay.Glow, 1f);
                 }
                 shared[i] = _material;
             }

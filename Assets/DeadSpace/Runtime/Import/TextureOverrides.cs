@@ -26,8 +26,11 @@ namespace DeadSpace.Import
 
         private readonly Dictionary<string, string> _files = new(StringComparer.OrdinalIgnoreCase);
 
-        /// <summary>Where they go: "TextureOverrides" beside the game (in the editor, beside Assets).</summary>
-        public static string DefaultFolder => Path.Combine(Path.GetDirectoryName(Application.dataPath) ?? ".", FolderName);
+        /// <summary>
+        /// Where they go: "TextureOverrides" beside the game (in the editor, beside Assets); on a phone, in the game's
+        /// own files folder (Android/data/.../files), which a PC can reach over USB.
+        /// </summary>
+        public static string DefaultFolder => Application.isMobilePlatform ? Path.Combine(Application.persistentDataPath, FolderName) : Path.Combine(Path.GetDirectoryName(Application.dataPath) ?? ".", FolderName);
 
         public string Folder { get; }
 

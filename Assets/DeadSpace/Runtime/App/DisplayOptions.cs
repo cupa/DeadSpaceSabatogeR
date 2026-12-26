@@ -22,6 +22,7 @@ namespace DeadSpace.App
         private static readonly int[] FrameCaps = { 0, 30, 45, 60, 120, 144, 240 };
         private static readonly int[] Samples = { 1, 2, 4, 8 };
         private static readonly float[] Scales = { 0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f };
+        private static readonly string[] PcOnly = { "Resolution", "Display", "VSync", "Overrides folder" };
         private static readonly string[] TextureNames = { "Off", "2x", "4x" };
 
         /// <summary>Whether the iPad release's HD art is there to choose (the iPad .ipa was given).</summary>
@@ -193,6 +194,8 @@ namespace DeadSpace.App
                 IsButton = true,
                 ButtonIcon = "DOWNLOAD",
             });
+            // A phone has one screen, always full and always synced, and no folder window to open.
+            if (Application.isMobilePlatform) choices.RemoveAll(c => Array.IndexOf(PcOnly, c.Label) >= 0);
             Choices = choices;
         }
 
@@ -278,17 +281,30 @@ namespace DeadSpace.App
             return (0, cap);
         }
 
+        /// <summary>
+        /// A phone's frame rate target: phones ignore VSync's setting and hold 30 unless given one, so it is the
+        /// screen's own rate, or the cap when that is lower.
+        /// </summary>
+        public static int PhoneFrameRate(int cap, double refreshHz)
+        {
+            var screen = refreshHz > 1.0 ? (int)System.Math.Round(refreshHz) : 60;
+            return cap > 0 ? Mathf.Min(cap, screen) : screen;
+        }
+
         /// <summary>Puts the display settings into effect (the screen only when its size or mode changed).</summary>
         public void Apply()
         {
             var s = S;
             var (vSync, target) = FramePacing(s.VSync, s.FrameCap, Screen.currentResolution.refreshRateRatio.value);
+            if (Application.isMobilePlatform) (vSync, target) = (0, PhoneFrameRate(s.FrameCap, Screen.currentResolution.refreshRateRatio.value));
             QualitySettings.vSyncCount = vSync;
             Application.targetFrameRate = target;
             _upscalers.Apply(_pipeline, s.Upscaler, s.UpscalerMode, s.AntiAliasing, s.RenderScale, s.FsrSharpness);
             _effects.Apply(s);
             _upscalers.PostEffects = _effects.Active;
             DeadSpace.Gameplay.Camera.ThirdPersonCamera.FieldOfViewScale = Mathf.Clamp(s.FieldOfView, 30, 120) / 60f;
+            // A phone draws at its screen's own size (Render scale lowers the 3D's); there is no window to size.
+            if (Application.isMobilePlatform) return;
             var size = CurrentResolution;
             var mode = Mathf.Clamp(s.WindowMode, 0, 2);
             if (_applied == (size.x, size.y, mode)) return;

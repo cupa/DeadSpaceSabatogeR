@@ -19,6 +19,8 @@ Shader "DeadSpace/Unlit"
         _SpecMap ("Specular Mask", 2D) = "black" {}
         _ReflectCube ("Reflection Cube", Cube) = "black" {}
         _SpecStrength ("Specular Strength", Range(0, 1)) = 0
+        // A solid surface that is a light (Isaac's RIG displays): bloom picks it out as it does the additive layers.
+        _Glow ("Glow", Range(0, 1)) = 0
         [Enum(UnityEngine.Rendering.BlendMode)] _SrcBlend ("Src Blend", Float) = 1
         [Enum(UnityEngine.Rendering.BlendMode)] _DstBlend ("Dst Blend", Float) = 0
         [Enum(Off, 0, On, 1)] _ZWrite ("Z Write", Float) = 1
@@ -55,6 +57,7 @@ Shader "DeadSpace/Unlit"
             half _FogAmount;
             float4 _SpecMap_ST;
             half _SpecStrength;
+            half _Glow;
         CBUFFER_END
 
         // Scene-wide tint (quarantine lights), stored as how much each channel is darkened so that the
@@ -63,8 +66,9 @@ Shader "DeadSpace/Unlit"
         // Scene-wide distance fog (a hallucination's fog override): x near, y far (metres), z on (1) or off (0).
         float4 _DeadSpaceWorldFog;
         half4 _DeadSpaceWorldFogColor;
-        // Bloom's push on glowing (additive) layers: they are multiplied by 1 + this, past white, which is what the
-        // bloom picks out (PostEffects). Zero, no change, while bloom is off.
+        // Bloom's push on glowing layers (additive ones, and materials with _Glow): their full-bright parts are
+        // multiplied by up to 1 + this, past white, which is what the bloom picks out (PostEffects). Zero, no change,
+        // while bloom is off.
         half _DeadSpaceGlow;
         ENDHLSL
 
@@ -149,7 +153,22 @@ Shader "DeadSpace/Unlit"
                 // left alone (they scale what is already fogged).
                 if (_DstBlend == 1) color.rgb *= 1 - input.fog;
                 else if (_SrcBlend != 2) color.rgb = lerp(color.rgb, _DeadSpaceWorldFogColor.rgb, input.fog);
-                if (_DstBlend == 1) color.rgb *= 1 + _DeadSpaceGlow;
+                if (_DstBlend == 1)
+                {
+                    // Each channel by how near full it already is: what is at full brightness goes past it (and looks
+                    // the same on screen, as it was full), what is fainter stays as it is drawn. Pushed all alike, the
+                    // screens' panels and the reload icon's faint middle turned solid and hid what they lie over.
+                    half3 lit = saturate(color.rgb * color.a);
+                    lit *= lit;
+                    color.rgb *= 1 + _DeadSpaceGlow * lit * lit;
+                }
+                else if (_Glow * _DeadSpaceGlow > 0)
+                {
+                    // Deepened as it brightens, or the push past white would wash out the colour, which on the RIG
+                    // says how much health is left.
+                    half peak = max(max(color.r, color.g), max(color.b, 0.001));
+                    color.rgb *= lerp(1, color.rgb / peak, _Glow) * (1 + _DeadSpaceGlow * _Glow);
+                }
                 return color;
             }
             ENDHLSL

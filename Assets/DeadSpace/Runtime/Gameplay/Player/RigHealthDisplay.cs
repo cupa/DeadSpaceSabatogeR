@@ -18,6 +18,8 @@ namespace DeadSpace.Gameplay.Player
         // The spine samples the texture at U = 0.94; the bar/dark edge runs along U ≈ V.
         private const float SampleU = 0.94f;
         private static readonly int BaseMap = Shader.PropertyToID("_BaseMap");
+        /// <summary>The RIG's displays are lights: with bloom on they glow, though they are drawn solid.</summary>
+        public static readonly int Glow = Shader.PropertyToID("_Glow");
 
         private readonly List<Material> _materials = new();
         private PlayerHealth _health;
@@ -46,6 +48,7 @@ namespace DeadSpace.Gameplay.Player
                 if (own == null)
                 {
                     own = new Material(shared[i]) { name = "isaac_health_4_bars (rig)" };
+                    own.SetFloat(Glow, 1f);
                     _materials.Add(own);
                 }
                 shared[i] = own;

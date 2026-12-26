@@ -156,7 +156,7 @@ namespace DeadSpace.Gameplay.Player
             // A brute's charge bowls him over (GameObjectPlayable state 8): the knockdown clips carry his travel.
             player.AddComponent<PlayerKnockdown>().Initialize(controller, health, animator,
                 RootMotion.Find(modelRoot, DeadSpace.Gameplay.Enemies.SlasherRig.OffsetNode), definitions, sounds);
-            player.AddComponent<StasisMeter>().Initialize(stasis, model.Find(PlayerStasis.FirePoint),
+            player.AddComponent<StasisMeter>().Initialize(stasis, model.Find(StasisMeter.Bone),
                 assets.Materials.GetEffect(assets.Textures.GetFile(StasisMeterTexture), M3gBlending.AlphaAdd), () => controller.IsAiming);
             AddTimelineTracks(assets, player, model, file, animated, animator, definitions);
 

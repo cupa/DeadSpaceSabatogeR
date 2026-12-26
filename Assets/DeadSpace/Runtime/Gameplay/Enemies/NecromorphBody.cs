@@ -26,13 +26,21 @@ namespace DeadSpace.Gameplay.Enemies
         public readonly bool SeveredLimbSupportsKinesis;
         /// <summary>The cut-off limb is a live explosive (the exploder's sack: GameObjectLimb's flag 0x244).</summary>
         public readonly bool SeveredLimbExplodes;
+        /// <summary>
+        /// A part of the zone that any hit sets off (the exploder's sack): a ball of <see cref="VolatileRadius"/> about
+        /// this bone, or null.
+        /// </summary>
+        public readonly string VolatileBone;
+        public readonly float VolatileRadius;
         public readonly float CoreDamageScale;
         public readonly float CoreDamageOnSever;
 
         public ZoneDefinition(BodyZone zone, string[] bones, string submesh, float health, float radius, bool canSever = true,
             float coreDamageScale = 0f, float coreDamageOnSever = 0f, bool severedLimbSupportsKinesis = false,
-            bool severedLimbExplodes = false)
+            bool severedLimbExplodes = false, string volatileBone = null, float volatileRadius = 0f)
         {
+            VolatileBone = volatileBone;
+            VolatileRadius = volatileRadius;
             CoreDamageScale = coreDamageScale;
             CoreDamageOnSever = coreDamageOnSever;
             Zone = zone;
@@ -106,6 +114,9 @@ namespace DeadSpace.Gameplay.Enemies
 
         /// <summary>Where the latest hit landed (for brains that care which part of a zone was struck).</summary>
         public Vector3 LastHitPoint { get; private set; }
+
+        /// <summary>The latest hit landed on the zone's volatile part (<see cref="ZoneDefinition.VolatileBone"/>).</summary>
+        public bool LastHitVolatile { get; private set; }
 
         /// <summary>
         /// Whether the player's saw prompt offers it as a target (GameObjectNecromorph::updateSlashEnvironmentFlag):
@@ -209,6 +220,7 @@ namespace DeadSpace.Gameplay.Enemies
             if (core != null && core != zone) core.Health -= damage * zone.Definition.CoreDamageScale;
             LastHitPoint = hit.Point;
             LastSource = hit.Source;
+            LastHitVolatile = hitbox != null && hitbox.Volatile;
             HurtByOtherWeapons |= hit.Source is DamageSource.PlasmaCutter or DamageSource.Ripper or DamageSource.LineGun
                 or DamageSource.Corer or DamageSource.PulseRifle or DamageSource.Explosion or DamageSource.ExplosiveCan;
             Damaged?.Invoke(zoneId, amount);
@@ -343,6 +355,8 @@ namespace DeadSpace.Gameplay.Enemies
             }
             for (var i = 0; i + 1 < bones.Count; i++)
                 zone.Hitboxes.Add(Hitbox.CreateCapsule(bones[i], bones[i + 1], zone.Definition, layer));
+            var volatileBone = zone.Definition.VolatileBone != null ? model.Find(zone.Definition.VolatileBone) : null;
+            if (volatileBone != null) zone.Hitboxes.Add(Hitbox.CreateVolatile(volatileBone, zone.Definition, layer));
         }
 
         private static void SetHitboxes(Zone zone, bool enabled)
@@ -390,6 +404,16 @@ namespace DeadSpace.Gameplay.Enemies
     {
         public BodyZone Zone { get; private set; }
         public Collider Collider { get; private set; }
+        /// <summary>The part of its zone any hit sets off (<see cref="ZoneDefinition.VolatileBone"/>).</summary>
+        public bool Volatile { get; private set; }
+
+        public static Hitbox CreateVolatile(Transform bone, in ZoneDefinition zone, int layer)
+        {
+            var hitbox = CreateSphere(bone, zone, layer);
+            ((SphereCollider)hitbox.Collider).radius = zone.VolatileRadius;
+            hitbox.Volatile = true;
+            return hitbox;
+        }
 
         /// <summary>Capsule from <paramref name="from"/> to <paramref name="to"/>, parented to the first bone.</summary>
         public static Hitbox CreateCapsule(Transform from, Transform to, in ZoneDefinition zone, int layer)

@@ -167,6 +167,9 @@ namespace DeadSpace.Gameplay.Level
         public InteractPrompt Prompt => new(PickUpText, ItemName(ItemType));
         public bool CanInteract => !_collected && !_held && (_lock == null || !_lock.IsLocked);
 
+        /// <summary>He can carry at least some of it (false for ammo with no room left).</summary>
+        public bool HasRoom => _arsenal == null || WeaponCatalog.ForAmmo(ItemType) is not { } ammo || _arsenal.AmmoRoom(ammo) > 0;
+
         public void Interact()
         {
             if (CanInteract) Collect();

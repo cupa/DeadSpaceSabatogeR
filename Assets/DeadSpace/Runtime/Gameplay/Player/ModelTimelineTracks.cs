@@ -171,8 +171,7 @@ namespace DeadSpace.Gameplay.Player
                 KeyframeSampler.Sample(_sequence, Mathf.Clamp(timeMs, 0f, _sequence.Duration), _value);
                 if (_property == TextureOffset)
                 {
-                    // Texture space is upside down relative to Unity's, so V is mirrored.
-                    _material.SetTextureOffset(BaseMap, new Vector2(_value[0], -_value[1]));
+                    _material.SetTextureOffset(BaseMap, DeadSpace.Import.CoordinateSystem.TextureOffset(_value[0], _value[1]));
                 }
                 else
                 {

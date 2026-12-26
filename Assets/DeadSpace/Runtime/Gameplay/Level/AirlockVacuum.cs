@@ -238,8 +238,8 @@ namespace DeadSpace.Gameplay.Level
                     _frame += steps;
                     if (_frame >= SteamFrames) _frame = SteamLoopFrame + (_frame - SteamFrames) % (SteamFrames - SteamLoopFrame);
                 }
-                // The mesh's UVs frame the first cell; each frame moves one cell along, row by row. Texture space is
-                // upside down relative to Unity's, so V is mirrored.
+                // The mesh's UVs frame the first cell; each frame moves one cell along, row by row,
+                // with V going down (TexFrameAnim::update negates it).
                 _material.SetTextureOffset(BaseMap, new Vector2(
                     (_frame % SteamColumns) / (float)SteamColumns,
                     -(_frame / SteamColumns) / (float)SteamRows));

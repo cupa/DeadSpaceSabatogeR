@@ -19,8 +19,8 @@ namespace DeadSpace.Gameplay.Player
     /// <summary>
     /// Swarm creatures clinging to Isaac (GameObjectPlayable::attachSwarm / updateGrappleSwarm): up to eight, one at each
     /// of his SwarmLocator bones. While any cling on they drain 1 health a second plus 2 for each of them (Tweaks
-    /// 0x748 / 0x74c), suckling noisily. On the phone he taps them to tear them off; here each press of Interact or
-    /// Stomp tears one off.
+    /// 0x748 / 0x74c), suckling noisily. On the phone he taps them to tear them off (<see cref="TearAt"/>); on the other devices each press of
+    /// Interact or Stomp tears one off.
     /// <para>
     /// The first to cling puts him in their grip (player state 10, stateTransitionGrappleSwarm): he lowers his weapon
     /// and stands, struggling (AC_SWARM_ATTACHED_START, then _LOOP), the camera close in (mode 5,
@@ -322,6 +322,36 @@ namespace DeadSpace.Gameplay.Player
                 swarm.ThrowOff();
                 return;
             }
+        }
+
+        /// <summary>How near a creature a finger must come down, in the original's reference pixels (Tweaks 0xbb8).</summary>
+        public const float TouchReach = 30f;
+
+        /// <summary>
+        /// A finger came down (onGrappleSwarmEvent): the creature clinging on nearest to it on screen, no further off
+        /// than <paramref name="reach"/> pixels, is torn off, whichever the prompt is over. True if one was.
+        /// </summary>
+        public bool TearAt(Vector2 screen, UnityEngine.Camera camera, float reach)
+        {
+            if (camera == null) return false;
+            var best = -1;
+            var bestDistance = reach;
+            for (var i = 0; i < SlotCount; i++)
+            {
+                if (!IsClinging(i) || _slots[i] == null) continue;
+                var at = camera.WorldToScreenPoint(_slots[i].position);
+                if (at.z <= 0f) continue;
+                var distance = Vector2.Distance(at, screen);
+                if (distance > bestDistance) continue;
+                best = i;
+                bestDistance = distance;
+            }
+            if (best < 0) return false;
+            var swarm = _held[best];
+            _held[best] = null;
+            if (_prompt == best) _prompt = -1;
+            swarm.ThrowOff();
+            return true;
         }
 
         private static Transform FindDeep(Transform root, string name)

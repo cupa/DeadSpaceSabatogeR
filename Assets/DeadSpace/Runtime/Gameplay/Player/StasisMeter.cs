@@ -4,13 +4,24 @@ namespace DeadSpace.Gameplay.Player
 {
     /// <summary>
     /// The stasis module's charge hologram (WeaponStasis::init): a quad of texture_stasis, 0.125 across (Tweaks
-    /// 0xfc), just off the stasis fire point on Isaac's left wrist, drawn additively. It fades in while he aims
-    /// (the module's ammo display) and is cyan (0x9f8) with a charge left, red (0x100) when empty.
+    /// 0xfc), floating over the stasis ring on Isaac's back, drawn additively. GameObjectPlayable's update holds it off
+    /// his Midback bone by an offset and a tilt of its own, and shows it while he aims. It is cyan (0x9f8) with a
+    /// charge left, red (0x100) when empty.
     /// </summary>
     public sealed class StasisMeter : MonoBehaviour
     {
+        /// <summary>The bone it floats off (applyRigLevel).</summary>
+        public const string Bone = "Midback";
         private const float Size = 0.125f;
-        private const float Offset = -0.025f;
+        // The module's place from the bone (metres) and its turn (Euler ZYX, radians), then the quad's own step
+        // off the module: all in the game's space, mirrored here.
+        private static readonly Vector3 ModuleOffset = DeadSpace.Import.CoordinateSystem.Position(-0.133f, 0.234f, -0.124f);
+        private const float ModuleYaw = 0.47124f, ModuleRoll = -0.20944f;
+        private static readonly Vector3 QuadOffset = DeadSpace.Import.CoordinateSystem.Position(0f, 0f, -0.025f);
+
+        private static Quaternion ModuleRotation =>
+            DeadSpace.Import.CoordinateSystem.AngleAxis(ModuleRoll * Mathf.Rad2Deg, System.Numerics.Vector3.UnitZ) *
+            DeadSpace.Import.CoordinateSystem.AngleAxis(ModuleYaw * Mathf.Rad2Deg, System.Numerics.Vector3.UnitY);
         private const float FadeSeconds = 0.2f;
         private static readonly Color Charged = new Color32(0, 255, 255, 255);
         private static readonly Color Empty = new Color32(237, 27, 36, 255);
@@ -24,17 +35,18 @@ namespace DeadSpace.Gameplay.Player
 
         public Renderer Quad => _quad;
 
-        public void Initialize(PlayerStasis stasis, Transform firePoint, Material material, System.Func<bool> aiming)
+        public void Initialize(PlayerStasis stasis, Transform bone, Material material, System.Func<bool> aiming)
         {
             _stasis = stasis;
             _aiming = aiming;
-            if (firePoint == null || material == null) return;
+            if (bone == null || material == null) return;
 
             var quad = new GameObject("StasisMeter");
-            quad.transform.SetParent(firePoint, worldPositionStays: false);
-            quad.transform.localPosition = new Vector3(0f, 0f, Offset);
+            quad.transform.SetParent(bone, worldPositionStays: false);
+            quad.transform.localPosition = ModuleOffset + ModuleRotation * QuadOffset;
+            quad.transform.localRotation = ModuleRotation;
             quad.transform.localScale = Vector3.one * Size;
-            quad.layer = firePoint.gameObject.layer;
+            quad.layer = bone.gameObject.layer;
             quad.AddComponent<MeshFilter>().sharedMesh = QuadMesh();
             _quad = quad.AddComponent<MeshRenderer>();
             _quad.sharedMaterial = material;

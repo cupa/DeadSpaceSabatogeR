@@ -247,7 +247,7 @@ namespace DeadSpace.Gameplay.Enemies
         /// <summary>What to do after an action ends (ActionDecideLurker::resume).</summary>
         private void Decide(State ended, bool succeeded)
         {
-            if (!TargetAlive)
+            if (!HasTarget)
             {
                 StartIdle(1f);
                 return;
@@ -421,7 +421,7 @@ namespace DeadSpace.Gameplay.Enemies
         private void StartChase()
         {
             // It runs along the floor only; on a wall or ceiling the chase fails at once.
-            if (!TargetAlive || Vector3.Dot(transform.up, Vector3.up) <= CrawlNetwork.SamePlane)
+            if (!HasTarget || Vector3.Dot(transform.up, Vector3.up) <= CrawlNetwork.SamePlane)
             {
                 Decide(State.Chase, false);
                 return;
@@ -441,7 +441,7 @@ namespace DeadSpace.Gameplay.Enemies
                 Decide(State.Chase, true);
                 return;
             }
-            if (_timer > LurkerRig.Tuning.ChaseTimeout || !TargetAlive)
+            if (_timer > LurkerRig.Tuning.ChaseTimeout || !HasTarget)
             {
                 Decide(State.Chase, false);
                 return;
@@ -514,7 +514,7 @@ namespace DeadSpace.Gameplay.Enemies
         /// <summary>ActionAttackSequenceLurker::canAttack: volleys left, the player in front and in sight.</summary>
         private bool CanAttack()
         {
-            if (_volleys >= LurkerRig.Tuning.VolleysPerSequence || !TargetAlive) return false;
+            if (_volleys >= LurkerRig.Tuning.VolleysPerSequence || !HasTarget) return false;
             var toPlayer = AimPoint - transform.position;
             return Vector3.Dot(transform.forward, toPlayer) > 0f && CanSeePlayer();
         }
@@ -693,7 +693,7 @@ namespace DeadSpace.Gameplay.Enemies
         /// <summary>ActionAttackLurker::onFireProjectilesTrigger: one barb from each tentacle left, if the player is ahead.</summary>
         private void FireVolley()
         {
-            if (_projectiles == null || !TargetAlive) return;
+            if (_projectiles == null || !HasTarget) return;
             var aim = AimPoint;
             if (Vector3.Dot(transform.forward, (aim - transform.position).normalized) < LurkerRig.Tuning.FireFacing) return;
             for (var i = 0; i < LurkerRig.Tentacles.Length; i++)
@@ -886,6 +886,12 @@ namespace DeadSpace.Gameplay.Enemies
         }
 
         private bool TargetAlive => _target != null && !_target.IsDead;
+
+        /// <summary>
+        /// Someone to go for, dead or alive: nothing it decides asks whether Isaac still lives
+        /// (ActionDecideLurker::resume), except that it can't grab him.
+        /// </summary>
+        private bool HasTarget => _target != null;
 
         private Vector3 AimPoint => _target.transform.position + Vector3.up * PlayerAimHeight;
 

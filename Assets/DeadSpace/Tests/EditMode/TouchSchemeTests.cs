@@ -34,6 +34,30 @@ namespace DeadSpace.Tests.EditMode
         private static TouchPoint Hold(int id, float x, float y) => new(id, new Vector2(x, y), began: false, ended: false);
         private static TouchPoint Up(int id, float x, float y) => new(id, new Vector2(x, y), began: false, ended: true);
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public void AFingerDownAsAMenuOpensOrCloses_TapsNothingWhenLifted(bool seenBefore)
+        {
+            var pause = new List<TouchSpot> { new(1, new Vector2(600f, 300f), 30f) };
+            if (seenBefore) Step(0.016f, pause, false, Down(1, 600f, 300f));
+            _scheme.SpendFingers();
+            Step(0.016f, pause, false, Hold(1, 600f, 300f));
+            var frame = Step(0.05f, pause, false, Up(1, 600f, 300f));
+            Assert.IsEmpty(frame.SpotTaps, "the finger that closed the menu taps no button");
+            Assert.IsFalse(frame.FireTap, "nor raises the weapon");
+            Step(0.016f, pause, false);
+            Step(0.016f, pause, false, Down(2, 600f, 300f));
+            Assert.AreEqual(1, Step(0.05f, pause, false, Up(2, 600f, 300f)).SpotTaps.Count, "the next finger does");
+        }
+
+        [Test]
+        public void AFingerOnTheMovePadAsAMenuCloses_GoesOnMoving()
+        {
+            Step(0.016f, Down(1, 80f, 100f));
+            _scheme.SpendFingers();
+            Assert.Greater(Step(0.016f, Hold(1, 80f, 160f)).Move.y, 0f);
+        }
+
         [Test]
         public void SwappedTheRightSideMovesAndTheLeftFires()
         {
@@ -235,6 +259,72 @@ namespace DeadSpace.Tests.EditMode
             _scheme.Update(new[] { Hold(1, 200f, 280f) }, big, _now += 0.016f, NoSpots, false);
             Assert.Greater(_scheme.Frame.Move.y, 0.5f);
             Assert.IsFalse(_scheme.Frame.Run);
+        }
+
+        [Test]
+        public void APickupIsTakenByASlowSlidingTouch()
+        {
+            var spots = new List<TouchSpot> { new(9, new Vector2(400f, 150f), 40f, easy: true) };
+            Step(0.016f, spots, true, Down(1, 400f, 150f));
+            Step(0.4f, spots, true, Hold(1, 418f, 150f));
+            var frame = Step(0.4f, spots, true, Up(1, 420f, 150f));
+            CollectionAssert.AreEqual(new[] { 9 }, frame.SpotTaps);
+            Assert.IsFalse(frame.FireTap, "and no shot");
+        }
+
+        [Test]
+        public void ADragFromAPickupLooks_AndTakesNothing()
+        {
+            var spots = new List<TouchSpot> { new(9, new Vector2(400f, 150f), 40f, easy: true) };
+            Step(0.016f, spots, false, Down(1, 400f, 150f));
+            Step(0.05f, spots, false, Hold(1, 440f, 150f));
+            Assert.Greater(Step(0.05f, spots, false, Hold(1, 460f, 150f)).Look.x, 0f);
+            CollectionAssert.IsEmpty(Step(0.05f, spots, false, Up(1, 460f, 150f)).SpotTaps);
+        }
+
+        [Test]
+        public void FingersComingDownReportWhere()
+        {
+            CollectionAssert.AreEqual(new[] { new Vector2(500f, 100f) }, Step(0.016f, Down(1, 500f, 100f)).Landings);
+            CollectionAssert.IsEmpty(Step(0.016f, Hold(1, 500f, 100f)).Landings);
+        }
+
+        private sealed class Source : ITouchSpotSource
+        {
+            public readonly List<TouchSpot> Spots = new();
+            public void AddSpots(List<TouchSpot> spots) => spots.AddRange(Spots);
+            public void OnSpotTapped(int id) { }
+        }
+
+        /// <summary>
+        /// A finger's spot is remembered from landing to lifting while others come and go before it: taken by its
+        /// place in that frame's list, the tap went to whatever had moved into that place.
+        /// </summary>
+        [Test]
+        public void ASpotKeepsItsNumberWhileOthersComeAndGo()
+        {
+            var go = new GameObject("touch");
+            try
+            {
+                const System.Reflection.BindingFlags hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+                var touch = go.AddComponent<TouchControls>();
+                var source = new Source();
+                touch.AddSource(source);
+                var gather = typeof(TouchControls).GetMethod("GatherSpots", hidden);
+                var spots = (List<TouchSpot>)typeof(TouchControls).GetField("_spots", hidden).GetValue(touch);
+                source.Spots.Add(new TouchSpot(50, Vector2.zero, 10f, easy: true));
+                gather.Invoke(touch, null);
+                var number = spots[0].Id;
+                source.Spots.Insert(0, new TouchSpot(60, Vector2.one, 10f));
+                gather.Invoke(touch, null);
+                Assert.AreEqual(number, spots[1].Id);
+                Assert.AreNotEqual(number, spots[0].Id);
+                Assert.IsTrue(spots[1].Easy);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
         }
     }
 }

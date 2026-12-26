@@ -10,6 +10,14 @@ namespace DeadSpace.Import
     /// </summary>
     public static class CoordinateSystem
     {
+        /// <summary>
+        /// An Appearance's texture offset (its UV track, or a texture the game scrolls) as Unity's: the same way up.
+        /// Models keep their own texture coordinates and images their row order, and the original adds the offset to
+        /// them as it is (OpenGLES11Renderer, the texture matrix). Flipbooks are another matter: TexFrameAnim::update
+        /// steps their rows with a negative V of its own.
+        /// </summary>
+        public static Vector2 TextureOffset(float u, float v) => new(u, v);
+
         public static Vector3 Position(N.Vector3 v) => new(v.X, v.Y, -v.Z);
 
         public static Vector3 Position(float x, float y, float z) => new(x, y, -z);

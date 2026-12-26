@@ -498,6 +498,12 @@ namespace DeadSpace.App
                 var picture = new Texture2D((int)rect.width, (int)rect.height, TextureFormat.RGBA32, false);
                 picture.SetPixels(sprite.texture.GetPixels((int)rect.x, (int)rect.y, (int)rect.width, (int)rect.height));
                 picture.Apply();
+                if (Application.isMobilePlatform)
+                {
+                    var saved = DeadSpace.Core.PhoneGallery.Save(System.IO.Path.GetFileNameWithoutExtension(image) + ".png", picture.EncodeToPNG());
+                    Destroy(picture);
+                    return saved ? "WALLPAPER_SAVED" : "WALLPAPER_NOT_SAVED";
+                }
                 var folder = System.IO.Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.MyPictures), "Dead Space");
                 System.IO.Directory.CreateDirectory(folder);
                 System.IO.File.WriteAllBytes(System.IO.Path.Combine(folder, System.IO.Path.GetFileName(image)), picture.EncodeToPNG());

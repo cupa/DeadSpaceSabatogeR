@@ -33,7 +33,11 @@ namespace DeadSpace.UI.Screens
         private static readonly Color FieldFill = new(0.01f, 0.015f, 0.02f, 0.9f);
 
         private readonly GameDataLocator _locator;
+        private const float PhoneScale = 1.3f;
+
         private readonly IFilePicker _picker;
+        // The picker when it is a phone's, which the file comes from only (there is no path to type).
+        private readonly IWaitingFilePicker _phone;
         private readonly Action _onConfirmed, _onBack;
         private readonly string _atOpen;
         private readonly FontAsset _font;
@@ -54,6 +58,7 @@ namespace DeadSpace.UI.Screens
         {
             _locator = locator;
             _picker = picker;
+            _phone = picker as IWaitingFilePicker;
             _onConfirmed = onConfirmed;
             _onBack = onBack;
             _font = font;
@@ -76,6 +81,8 @@ namespace DeadSpace.UI.Screens
             panel.style.paddingLeft = panel.style.paddingRight = 40;
             panel.style.paddingTop = 30;
             panel.style.paddingBottom = 32;
+            // A phone's screen is small in the hand: the same panel, larger.
+            if (_phone != null) panel.style.scale = new Scale(new Vector2(PhoneScale, PhoneScale));
             Root.Add(panel);
             AddCorners(panel);
 
@@ -177,7 +184,7 @@ namespace DeadSpace.UI.Screens
             row.style.alignItems = Align.Stretch;
             panel.Add(row);
 
-            _field = new TextField { value = _atOpen };
+            _field = new TextField { value = _atOpen, isReadOnly = _phone != null };
             _field.style.flexGrow = 1;
             _field.style.flexShrink = 1;
             _field.style.flexBasis = 0;
@@ -230,11 +237,44 @@ namespace DeadSpace.UI.Screens
 
         private void Browse()
         {
+            if (_phone != null)
+            {
+                BrowsePhone();
+                return;
+            }
             var path = _picker.PickFile("Select your Dead Space APK or IPA", "Dead Space game file", "apk;*.ipa");
             if (path == null) return;
             _field.value = path;
             SetStatus("", NoteColor);
             Describe();
+        }
+
+        /// <summary>The phone's chooser, watched until the file is copied in (or not).</summary>
+        private void BrowsePhone()
+        {
+            if (_busy) return;
+            SetBusy(true);
+            SetStatus("", NoteColor);
+            _phone.Begin();
+            IVisualElementScheduledItem watch = null;
+            watch = Root.schedule.Execute(() =>
+            {
+                var now = _phone.Poll();
+                switch (now.State)
+                {
+                    case FilePickState.Choosing:
+                        return;
+                    case FilePickState.Copying:
+                        SetStatus(now.Copied >= 0f ? $"Copying the game file… {Mathf.FloorToInt(now.Copied * 100f)}%" : "Copying the game file…", Accent);
+                        return;
+                }
+                watch.Pause();
+                SetBusy(false);
+                SetStatus(now.State == FilePickState.Failed ? now.Text : "", ErrorColor);
+                if (now.State != FilePickState.Picked) return;
+                _field.value = now.Text;
+                Describe();
+            }).Every(100);
         }
 
         private void Clear()
@@ -328,6 +368,7 @@ namespace DeadSpace.UI.Screens
                 SetStatus(result.Message, ErrorColor);
                 return;
             }
+            _phone?.Keep(path);
             SetStatus("", NoteColor);
             _onConfirmed();
         }

@@ -20,7 +20,6 @@ namespace DeadSpace.App
         // LayerMainMenu sets its camera's vertical field of view to 55 degrees over the screen's aspect (width /
         // height): about 37 on the 3:2 phones it was made for, 25 on a 19.5:9 one.
         private const float FieldOfViewTimesAspect = 55f;
-        private const float WidestAspect = 16f / 9f;
 
         private readonly List<NodeTrackPlayer> _tracks = new();
         private AnimationDefinitions _clips;
@@ -53,8 +52,16 @@ namespace DeadSpace.App
                     if (node.Name == CameraNode) backdrop._cameraNode = t;
                 }
             }
+            // LayerMainMenu::updateCameraAnimation runs the room's moving textures on a clock of their own, whatever the
+            // camera does: the bar and lines sweeping the hologram screens, and the drifting dust.
+            var textures = backdrop.gameObject.AddComponent<AmbientAnimations>();
+            foreach (var appearance in file.OfType<M3gAppearance>())
+                if (appearance.AnimationTracks.Count > 0) textures.AddMaterial(appearance, assets.Materials.Get(appearance, ModelFile));
             return backdrop;
         }
+
+        /// <summary>The view's height in degrees on a screen of this shape: the original's, however wide the screen.</summary>
+        public static float FieldOfView(float aspect) => FieldOfViewTimesAspect / Mathf.Max(aspect, 0.1f);
 
         /// <summary>Plays a move (e.g. "OPTIONS"), then holds on its loop ("OPTIONS_LOOP") if it has one.</summary>
         public void Play(string move)
@@ -111,9 +118,7 @@ namespace DeadSpace.App
             if (_cameraNode != null && _camera != null)
             {
                 _camera.transform.SetPositionAndRotation(_cameraNode.position, _cameraNode.rotation);
-                // The scene's width is kept up to 16:9; wider screens see more at the sides (Hor+) instead of
-                // losing the top and bottom.
-                _camera.fieldOfView = FieldOfViewTimesAspect / Mathf.Clamp(_camera.aspect, 0.1f, WidestAspect);
+                _camera.fieldOfView = FieldOfView(_camera.aspect);
                 _camera.nearClipPlane = 0.05f;
             }
         }

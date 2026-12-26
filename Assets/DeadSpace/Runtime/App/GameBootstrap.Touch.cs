@@ -8,18 +8,25 @@ using UnityEngine;
 namespace DeadSpace.App
 {
     /// <summary>
-    /// What touch taps in the world, as on the phone: the interaction icon or the item's card (use it), a kinesis
-    /// marker (the GRIP icon: lift it), the stasis ring on Isaac's back while aiming (event 0xb) and the ammo count on
-    /// the gun (event 10, reload).
+    /// What touch taps in the world, as on the phone: an item or its card (take it, before anything else the finger
+    /// could mean there), the interaction icon (use it), a kinesis marker (the GRIP icon: lift it), the stasis hologram
+    /// or the ring under it on his back while aiming (event 0xb) and the ammo count on the gun (event 10, reload).
     /// </summary>
     public sealed partial class GameBootstrap : ITouchSpotSource
     {
         // Spot sizes in the original's reference pixels (320 high): about a fingertip around each.
         private const float InteractSpotRadius = 34f, KinesisSpotRadius = 30f, StasisSpotRadius = 30f, AmmoSpotRadius = 30f;
         private const float JumpSpotRadius = 40f;
-        private const int SpotInteract = 0, SpotStasis = 1, SpotReload = 2, SpotPickup = 3, SpotJump = 4, SpotKinesis = 100;
+        private const float PickupSpotRadius = 44f;
+        // How far from its middle a card can be touched, as a part of its size: to its edges and a little over.
+        private const float CardSpotReach = 0.6f;
+        private const int SpotInteract = 0, SpotStasis = 1, SpotReload = 2, SpotJump = 4, SpotKinesis = 100, SpotPickup = 100000;
 
-        // The item whose card is on screen (UpdateInteractIcon): tapping the card takes it, in reach or not.
+        // Items touch has offered, each with a spot id of its own (SpotPickup + its place here) for as long as it lasts.
+        private readonly List<DeadSpace.Gameplay.Level.Pickup> _spotPickups = new();
+        private readonly List<(DeadSpace.Gameplay.Level.Pickup Item, float Distance)> _pickupsInReach = new();
+
+        // The item whose card is on screen (UpdateInteractIcon).
         private DeadSpace.Gameplay.Level.Pickup _cardPickup;
 
         // The touch buttons fade away once the screen hasn't been touched for this long.
@@ -49,19 +56,12 @@ namespace DeadSpace.App
         {
             var camera = Camera.main;
             if (camera == null || _player == null || _inScene || _hud == null || _menu != null) return;
+            if (IsStruggling()) return;
             var unit = Screen.height / TouchScheme.ReferenceHeight;
+            AddPickupSpots(spots, camera, unit);
             // A power box the saw cuts is cut by the swipe from the stomp / saw box (InputForwarderGestureToAction),
             // not by tapping it.
-            // An item's card stands above it (UpdateInteractIcon): the whole card takes the tap, and any card on
-            // screen takes its item, whether or not it is the one Interact would use.
-            if (_cardPickup != null && _cardPickup.CanInteract && TryScreen(camera, _cardPickup.InteractPosition, out var foot) &&
-                TryScreen(camera, _cardPickup.InteractPosition + camera.transform.up * PickupCardWorldHeight, out var top))
-            {
-                var height = Mathf.Min((top - foot).magnitude, Screen.height * PickupCardMaxScreenFraction);
-                var centre = foot + (top - foot).normalized * (height * 0.5f);
-                spots.Add(new TouchSpot(SpotPickup, centre, Mathf.Max(InteractSpotRadius * unit, height * 0.6f)));
-            }
-            if (_focus != null && !ReferenceEquals(_focus, _cardPickup) && !(_focus is DeadSpace.Gameplay.Level.PowerBox { WillCut: true }) &&
+            if (_focus != null && _focus is not DeadSpace.Gameplay.Level.Pickup && !(_focus is DeadSpace.Gameplay.Level.PowerBox { WillCut: true }) &&
                 TryScreen(camera, _focus.InteractPosition, out var focus))
                 spots.Add(new TouchSpot(SpotInteract, focus, InteractSpotRadius * unit));
             // In zero gravity, with the crosshair green, tapping it jumps there (the phone's shake; a Steam Deck is
@@ -72,6 +72,10 @@ namespace DeadSpace.App
                 spots.Add(new TouchSpot(SpotKinesis + i, _kinesisMarkers[i], KinesisSpotRadius * unit));
             if (_player.IsAiming)
             {
+                var meter = _player.GetComponent<StasisMeter>();
+                if (meter != null && meter.Quad != null && meter.Quad.enabled &&
+                    TryScreen(camera, meter.Quad.transform.position, out var hologram))
+                    spots.Add(new TouchSpot(SpotStasis, hologram, StasisSpotRadius * unit));
                 var gauge = _player.GetComponent<StasisGauge>();
                 if (gauge != null && gauge.WorldCentre is { } back && TryScreen(camera, back, out var ring))
                     spots.Add(new TouchSpot(SpotStasis, ring, StasisSpotRadius * unit));
@@ -89,16 +93,76 @@ namespace DeadSpace.App
             {
                 case SpotInteract: touch.InteractPressed = true; break;
                 case SpotJump: touch.JumpPressed = true; break;
-                case SpotPickup:
-                    if (ReferenceEquals(_cardPickup, _focus)) touch.InteractPressed = true;
-                    else if (_cardPickup != null && _cardPickup.CanInteract) _cardPickup.Interact();
-                    break;
                 case SpotStasis: touch.StasisPressed = true; break;
                 case SpotReload: touch.ReloadPressed = true; break;
                 default:
-                    if (id >= SpotKinesis) touch.KinesisPressed = true;
+                    if (id >= SpotPickup)
+                    {
+                        var index = id - SpotPickup;
+                        var item = index < _spotPickups.Count ? _spotPickups[index] : null;
+                        if (item != null) item.Interact();
+                    }
+                    else if (id >= SpotKinesis) touch.KinesisPressed = true;
                     break;
             }
+        }
+
+        /// <summary>
+        /// Every item within a card's range, nearest first: a finger on it, or on the card shown for it, takes it.
+        /// </summary>
+        private void AddPickupSpots(List<TouchSpot> spots, Camera camera, float unit)
+        {
+            _pickupsInReach.Clear();
+            var from = _player.transform.position;
+            var all = DeadSpace.Gameplay.Level.Pickup.All;
+            for (var i = 0; i < all.Count; i++)
+            {
+                var item = all[i];
+                if (!Takes(item)) continue;
+                var distance = Vector3.Distance(item.InteractPosition, from);
+                if (distance < PickupCardRange || ReferenceEquals(item, _focus) || ReferenceEquals(item, _cardPickup))
+                    _pickupsInReach.Add((item, distance));
+            }
+            _pickupsInReach.Sort((a, b) => a.Distance.CompareTo(b.Distance));
+            // The card first: it is what the player sees and reaches for. Most items lie on the floor below the view,
+            // with the card held up on screen, so it goes by where the card is drawn and not by where the item is.
+            if (_cardPickup != null && Takes(_cardPickup) && _hud.PickupCardOnScreen is { } card)
+                spots.Add(new TouchSpot(PickupSpotId(_cardPickup), card.Centre,
+                    Mathf.Max(PickupSpotRadius * unit, card.Size * CardSpotReach), easy: true));
+            foreach (var (item, _) in _pickupsInReach)
+                if (TryScreen(camera, item.InteractPosition, out var place))
+                    spots.Add(new TouchSpot(PickupSpotId(item), place, PickupSpotRadius * unit, easy: true));
+        }
+
+        /// <summary>
+        /// Touching the item means it. Ammo there is no room for only answers with its fail sound, so while aiming
+        /// the touch is left to the gun: its card would otherwise swallow the shots in a fight beside it.
+        /// </summary>
+        private bool Takes(DeadSpace.Gameplay.Level.Pickup item) => item.CanInteract && (item.HasRoom || !_player.IsAiming);
+
+        private int PickupSpotId(DeadSpace.Gameplay.Level.Pickup item)
+        {
+            var place = _spotPickups.IndexOf(item);
+            if (place < 0)
+            {
+                // A new level: the last one's items are gone, and so are their spots.
+                if (_spotPickups.TrueForAll(p => p == null)) _spotPickups.Clear();
+                place = _spotPickups.Count;
+                _spotPickups.Add(item);
+            }
+            return SpotPickup + place;
+        }
+
+        /// <summary>Swarm creatures on him, or a Lurker he pushes off: fingers coming down are the fight.</summary>
+        private bool IsStruggling() => _player != null && !_player.Health.IsDead &&
+            (_grapple != null && _grapple.IsActive ? _grapple.Prompt == GrapplePrompt.Tap : _swarm != null && _swarm.AttachedCount > 0);
+
+        private bool OnStruggleTouch(Vector2 screen)
+        {
+            // A push counts wherever it lands (onGrappleEvent); a swarm creature has to be touched itself.
+            if (_grapple != null && _grapple.IsActive) return true;
+            _swarm.TearAt(screen, Camera.main, PlayerSwarm.TouchReach * Screen.height / TouchScheme.ReferenceHeight);
+            return false;
         }
 
         private static bool TryScreen(Camera camera, Vector3 world, out Vector2 screen)

@@ -55,7 +55,12 @@ namespace DeadSpace.Input
         private readonly InputActionMap _menu;
         private readonly InputAction _menuUp, _menuDown, _menuLeft, _menuRight, _menuSubmit, _menuBack, _menuTab;
 
-        public ControlDevice CurrentDevice { get; private set; } = ControlDevice.KeyboardMouse;
+        /// <summary>A phone is played by touch until something else is picked up; a PC by keyboard and mouse.</summary>
+        public ControlDevice CurrentDevice { get; private set; } =
+            Application.isMobilePlatform ? ControlDevice.Touch : ControlDevice.KeyboardMouse;
+
+        /// <summary>Android's Back button, which comes as Escape: it opens and closes menus without being a keyboard in use.</summary>
+        private static bool PhoneBackPressed => Application.isMobilePlatform && Keyboard.current?.escapeKey.wasPressedThisFrame == true;
 
         /// <summary>Whose button names the gamepad prompts use: the last pad pressed (Xbox until one is).</summary>
         public GamepadStyle PadStyle { get; private set; } = GamepadStyle.Xbox;
@@ -470,7 +475,7 @@ namespace DeadSpace.Input
             return false;
         }
         public bool InventoryPressed => !TouchOnly && _inventory.WasPressedThisFrame();
-        public bool PausePressed => !TouchOnly && _pause.WasPressedThisFrame();
+        public bool PausePressed => TouchOnly ? PhoneBackPressed : _pause.WasPressedThisFrame();
 
         /// <summary>-1 previous, +1 next, 0 none (mouse wheel or d-pad).</summary>
         public int WeaponCycle
@@ -908,6 +913,8 @@ namespace DeadSpace.Input
                     if (TouchEnabled) SetDevice(ControlDevice.Touch, cause: "touchscreen action");
                     break;
                 case Mouse when Time.unscaledTime - LastTouchTime < TouchMouseEcho:
+                    break;
+                case Keyboard when PhoneBackPressed:
                     break;
                 case Keyboard or Mouse:
                     SetDevice(ControlDevice.KeyboardMouse, cause: inputDevice.displayName);

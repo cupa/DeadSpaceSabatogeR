@@ -387,6 +387,7 @@ namespace DeadSpace.UI.Hud
             SetVisible(_crosshair, false, instant: true);
             SetVisible(_interact, false, instant: true);
             SetVisible(_cards, false, instant: true);
+            PickupCardOnScreen = null;
             Root.RegisterCallback<GeometryChangedEvent>(_ => Arrange());
         }
 
@@ -528,6 +529,7 @@ namespace DeadSpace.UI.Hud
 
         public void SetPickupCard(PickupCard card, Vector2? screenPosition, float screenHeight, string key)
         {
+            PickupCardOnScreen = null;
             if (!card.IsValid || screenPosition == null || Root.panel == null)
             {
                 SetVisible(_cards, false);
@@ -559,7 +561,15 @@ namespace DeadSpace.UI.Hud
             _cardKey.style.left = position.x - InteractIconSize * 1.5f;
             _cardKey.style.top = position.y + PickupCardHeight * 0.5f * scale;
             SetVisible(_cards, true);
+            var unit = Screen.height / ReferenceHeight;
+            PickupCardOnScreen = (new Vector2(position.x * unit, Screen.height - position.y * unit), PickupCardHeight * scale * unit);
         }
+
+        /// <summary>
+        /// Where the item card is drawn now, its middle and its size in screen pixels (bottom-left origin), or null
+        /// while there is none. It is kept on screen, so it can be a long way from the item: touch has to use this.
+        /// </summary>
+        public (Vector2 Centre, float Size)? PickupCardOnScreen { get; private set; }
 
         private const float PulseSeconds = 0.5f, PulseLow = 0.6f;
         private float _pulseStart = float.NegativeInfinity;
@@ -572,6 +582,7 @@ namespace DeadSpace.UI.Hud
         {
             SetVisible(_interact, false);
             SetVisible(_cards, false);
+            PickupCardOnScreen = null;
             SetKinesisMarkers(null);
             _cues.Hide();
         }
@@ -684,6 +695,7 @@ namespace DeadSpace.UI.Hud
             SetVisible(_interact, false, instant: true);
             _cues.Hide();
             SetVisible(_cards, false, instant: true);
+            PickupCardOnScreen = null;
             foreach (var marker in _kinesisMarkers) SetVisible(marker, false, instant: true);
         }
 

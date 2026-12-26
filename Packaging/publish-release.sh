@@ -62,5 +62,5 @@ git push --quiet origin main
 git push --quiet origin "$TAG"
 
 echo "Published $VERSION to $RELEASE_URL as $(git rev-parse --short HEAD), tagged $TAG."
-echo "Next: create the GitHub release for $TAG with the notes and the three archives in Builds/Release:"
+echo "Next: create the GitHub release for $TAG with the notes and the builds in Builds/Release:"
 echo "  gh release create $TAG --repo cupa/DeadSpaceSabatogeR --title \"$VERSION\" --notes-file Builds/Release/NOTES.md Builds/Release/*-v$VERSION-*"

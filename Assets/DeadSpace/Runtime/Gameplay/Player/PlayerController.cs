@@ -211,7 +211,7 @@ namespace DeadSpace.Gameplay.Player
             _weapon.TriggerHeld = IsAiming && _input.FireHeld && !rifle.Busy;
             // The shot can start a sequence itself (a killing shot on the boss begins the ending), which has
             // already taken the upper body back: no fire clip on top of it then.
-            if (_weapon.TriggerHeld && !rifle.IsFiring && _weapon.TryFire() && !InFullBodyAction)
+            if (_weapon.TriggerHeld && !rifle.IsFiring && _weapon.TryFire() && !InFullBodyAction && !_health.IsDead)
             {
                 _action = UpperBodyAction.Fire;
                 _animator.PlayUpperBody(FireClip(), 0.05f, restart: true);
@@ -560,7 +560,10 @@ namespace DeadSpace.Gameplay.Player
         /// Straight to standing idle with no blend from the pose before: a scene that has just put him on its exit
         /// mark would otherwise slide him across from where its last pose stood relative to the old spot.
         /// </summary>
-        public void CutToIdle() => _animator.Play(Clip(IsaacRig.Actions.IdleRelaxed), 0f, restart: true);
+        public void CutToIdle()
+        {
+            if (!_health.IsDead) _animator.Play(Clip(IsaacRig.Actions.IdleRelaxed), 0f, restart: true);
+        }
 
         /// <summary>Ends a looping full-body clip.</summary>
         public void EndFullBody()
@@ -568,12 +571,15 @@ namespace DeadSpace.Gameplay.Player
             if (_sequenceClip == null) return;
             var ended = _sequenceClip;
             _sequenceClip = null;
-            _animator.Play(Clip(IsaacRig.Actions.IdleRelaxed), 0.15f);
+            // Dead, he stays as he fell.
+            if (!_health.IsDead) _animator.Play(Clip(IsaacRig.Actions.IdleRelaxed), 0.15f);
             SequenceEnded?.Invoke(ended);
         }
 
         private void PlaySequence(string clip, Action onHit)
         {
+            // Nothing gets him up again.
+            if (_health.IsDead) return;
             _animator.StopUpperBody(0.05f);
             _action = UpperBodyAction.None;
             if (_weapon != null) _weapon.TriggerHeld = false;
@@ -683,6 +689,7 @@ namespace DeadSpace.Gameplay.Player
             }
 
             UpdateSequence();
+            if (_health.IsDead) return;
             if (_zeroG != null)
             {
                 _zeroG.UpdateEnvironment(_supported);
@@ -709,6 +716,9 @@ namespace DeadSpace.Gameplay.Player
             UpdateAimPoint();
 
             UpdateActions();
+            // His own shot can kill him (it bursts an exploder's sac or a canister beside him). The death clip is
+            // playing by now, and the rest of the frame would put him back on his feet, there to stay.
+            if (_health.IsDead) return;
             // Kinesis still controls the arms during its release clip, even after the prop is gone.
             _aimPitch.Follow = _action == UpperBodyAction.Stasis ? AimPitchOffset.Mode.Hold
                 : IsHolding || _action == UpperBodyAction.Kinesis ? AimPitchOffset.Mode.View
@@ -898,7 +908,8 @@ namespace DeadSpace.Gameplay.Player
             }
             var wantsReload = _input.ReloadPressed || (AutoReload && IsAiming && _input.FirePressed && _weapon.AmmoInClip == 0 && !_weapon.IsBusy);
             if (wantsReload && _action != UpperBodyAction.Reload) TryReload();
-            else if (IsAiming && _input.FirePressed && _action != UpperBodyAction.Reload && _weapon.TryFire() && !InFullBodyAction)
+            else if (IsAiming && _input.FirePressed && _action != UpperBodyAction.Reload && _weapon.TryFire() && !InFullBodyAction &&
+                     !_health.IsDead)
             {
                 _action = UpperBodyAction.Fire;
                 _animator.PlayUpperBody(FireClip(), 0.05f, restart: true);

@@ -30,9 +30,15 @@ namespace DeadSpace.Input
         public readonly int Id;
         public readonly Vector2 Centre;
         public readonly float Radius;
+        /// <summary>
+        /// Something out in the world to take (a pickup): the finger may rest and slide more than a tap's worth and
+        /// still take it; dragged further it lets go of the spot and moves or looks as if it had landed beside it.
+        /// </summary>
+        public readonly bool Easy;
 
-        public TouchSpot(int id, Vector2 centre, float radius)
+        public TouchSpot(int id, Vector2 centre, float radius, bool easy = false)
         {
+            Easy = easy;
             Id = id;
             Centre = centre;
             Radius = radius;
@@ -73,6 +79,8 @@ namespace DeadSpace.Input
         public bool Touching;
         /// <summary>A finger came down this frame.</summary>
         public bool Landed;
+        /// <summary>Where the fingers that came down this frame landed, in screen pixels.</summary>
+        public readonly List<Vector2> Landings = new();
 
         public void Clear()
         {
@@ -80,6 +88,7 @@ namespace DeadSpace.Input
             Run = FireTap = QuickTurn = CharacterTap = SwipeUp = SwipeDown = Swiped = Touching = Landed = false;
             SwipeStart = SwipeTravel = Vector2.zero;
             SpotTaps.Clear();
+            Landings.Clear();
         }
     }
 
@@ -111,17 +120,23 @@ namespace DeadSpace.Input
         // InputForwarderGestureToAction: 0.8 along the way (0xcb4), at least 10 pixels (0xcb8), within 500 ms (0xcbc).
         public const float SwipeSeconds = 0.5f, SwipeDistance = 10f, SwipeStraightness = 0.8f;
 
+        /// <summary>How long a finger may stay, and how far it may slide (reference pixels), and still tap an easy spot.</summary>
+        public const float EasyTapSeconds = 1f, EasyTapSlop = 30f;
+
         private enum Role { None, Move, Look, Spot }
 
         private sealed class Finger
         {
             public Role Role;
             public int Spot;
+            public bool Easy;
             public Vector2 Start, Anchor, Last, Position;
             public float Down;
             // When it last moved at all (a finger the platform never reports lifting stops dead).
             public float ChangedAt;
             public bool Moved;
+            // Down since before a menu opened or closed: it works a pad, but lifting it taps and swipes nothing.
+            public bool Spent;
         }
 
         /// <summary>
@@ -160,6 +175,16 @@ namespace DeadSpace.Input
             }
         }
 
+        // Set by SpendFingers, for the next update.
+        private bool _spend;
+
+        /// <summary>
+        /// A menu opened or closed: the fingers down now have done what they came down for. The menus act as a finger
+        /// lands, so the one that closed a menu is still down when play goes on, and lifting it must not tap whatever
+        /// is under it by then (the pause button, where the pause list's play button was).
+        /// </summary>
+        public void SpendFingers() => _spend = true;
+
         /// <summary>Lets go of every finger (the controls were switched off, a menu opened).</summary>
         public void Reset()
         {
@@ -167,6 +192,7 @@ namespace DeadSpace.Input
             // come back as a fresh tap on whatever is under it then (the play button over the pause list).
             foreach (var id in _fingers.Keys) _lifted.Add(id);
             _fingers.Clear();
+            _spend = false;
             _lastCharacterTap = float.NegativeInfinity;
             Frame.Clear();
         }
@@ -183,6 +209,10 @@ namespace DeadSpace.Input
             _seen.Clear();
             foreach (var touch in touches) _seen.Add(touch.Id);
             _dropped.RemoveWhere(id => !_seen.Contains(id));
+            var spend = _spend;
+            _spend = false;
+            if (spend)
+                foreach (var finger in _fingers.Values) finger.Spent = true;
             foreach (var touch in touches)
             {
                 if (_dropped.Contains(touch.Id)) continue;
@@ -191,14 +221,24 @@ namespace DeadSpace.Input
                     // A touch can come down and go up within one frame: first seen ended, it is a whole tap. One
                     // already let go of may still be reported ended; it counts once.
                     if (touch.Ended && _lifted.Contains(touch.Id)) continue;
-                    finger = Land(touch.Position, screen, now, spots);
+                    finger = Land(touch.Position, screen, now, spend ? null : spots);
+                    finger.Spent = spend;
                     _fingers[touch.Id] = finger;
-                    Frame.Landed = true;
+                    if (!spend)
+                    {
+                        Frame.Landed = true;
+                        Frame.Landings.Add(touch.Position);
+                    }
                 }
                 finger.Last = finger.Position;
                 if ((touch.Position - finger.Position).sqrMagnitude > 0.25f) finger.ChangedAt = now;
                 finger.Position = touch.Position;
                 if ((finger.Position - finger.Start).magnitude > TapSlop * unit) finger.Moved = true;
+                if (finger.Role == Role.Spot && finger.Easy && (finger.Position - finger.Start).magnitude > EasyTapSlop * unit)
+                {
+                    TakePad(finger, finger.Start, screen, now);
+                    finger.Anchor = finger.Last = finger.Position;
+                }
                 if (touch.Ended) _gone.Add(touch.Id);
             }
             // Fingers no longer reported have been lifted too.
@@ -250,8 +290,16 @@ namespace DeadSpace.Input
                     {
                         finger.Role = Role.Spot;
                         finger.Spot = spot.Id;
+                        finger.Easy = spot.Easy;
                         return finger;
                     }
+            TakePad(finger, position, screen, now);
+            return finger;
+        }
+
+        /// <summary>Gives a finger that came down at <paramref name="position"/> the pad on that side of the screen.</summary>
+        private void TakePad(Finger finger, Vector2 position, Vector2 screen, float now)
+        {
             var moveSide = Across(position, screen) < MoveRegion * screen.x;
             var role = moveSide ? Role.Move : Role.Look;
             // One finger per pad: a second landing on the same side only taps and swipes, unless the pad's finger
@@ -271,16 +319,16 @@ namespace DeadSpace.Input
             finger.Role = role;
             // Remember which side a pad-less finger is on, for its tap.
             if (role == Role.None) finger.Spot = moveSide ? -1 : -2;
-            return finger;
         }
 
         private void Lift(Finger finger, float now, float unit, Vector2 screen)
         {
+            if (finger.Spent) return;
             var held = now - finger.Down;
             var travel = (finger.Position - finger.Start) / unit;
             if (finger.Role == Role.Spot)
             {
-                if (held <= TapSeconds * 2f && !finger.Moved) Frame.SpotTaps.Add(finger.Spot);
+                if (finger.Easy ? held <= EasyTapSeconds : held <= TapSeconds * 2f && !finger.Moved) Frame.SpotTaps.Add(finger.Spot);
                 return;
             }
             var lookSide = finger.Role == Role.Look || (finger.Role == Role.None && finger.Spot == -2);

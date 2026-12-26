@@ -153,7 +153,7 @@ namespace DeadSpace.Gameplay.Enemies
                     if (TargetAlive && Distance() < aggroRange) Enter(State.Chase);
                     break;
                 case State.Chase:
-                    if (!TargetAlive)
+                    if (!HasTarget)
                     {
                         Enter(State.Idle);
                         break;
@@ -171,13 +171,13 @@ namespace DeadSpace.Gameplay.Enemies
                     ApplyGravity(dt);
                     FaceTowards(_target.transform.position, dt);
                     if (!_attackLanded && InDamageWindow()) LandAttack();
-                    if (_animator.IsFinished) Enter(!_crawling && TargetAlive ? State.Strafe : State.Chase);
+                    if (_animator.IsFinished) Enter(!_crawling && HasTarget ? State.Strafe : State.Chase);
                     break;
                 case State.Strafe:
                     _strafeLeftTime -= dt;
-                    if (_strafeLeftTime <= 0f || !TargetAlive)
+                    if (_strafeLeftTime <= 0f || !HasTarget)
                     {
-                        Enter(TargetAlive ? State.Chase : State.Idle);
+                        Enter(HasTarget ? State.Chase : State.Idle);
                         break;
                     }
                     Strafe(dt);
@@ -370,6 +370,12 @@ namespace DeadSpace.Gameplay.Enemies
         // ---- movement ----
 
         private bool TargetAlive => _target != null && !_target.IsDead;
+
+        /// <summary>
+        /// Someone to go for, dead or alive: nothing it decides asks whether Isaac still lives
+        /// (ActionDecidePregnant::resume and canAttack), so it goes on at his body.
+        /// </summary>
+        private bool HasTarget => _target != null;
 
         private float Distance()
         {
