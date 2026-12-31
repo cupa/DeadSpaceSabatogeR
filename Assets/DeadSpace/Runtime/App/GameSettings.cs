@@ -52,6 +52,18 @@ namespace DeadSpace.App
         /// <summary>The touch layout swapped: move on the right, look and fire on the left, the buttons mirrored.</summary>
         public bool TouchSwapped { get; set; }
 
+        /// <summary>Controls > Gyro aiming: how far the aim turns for the device's own turn, 1 to 3 times; 0 off (the original).</summary>
+        public int GyroAiming { get; set; }
+
+        /// <summary>Controls > Vibration, for shots, wounds and blasts. Off, as the original never vibrates.</summary>
+        public bool Vibration { get; set; }
+
+        /// <summary>Graphics > Reflections: the shine of the iPad's HD art (on, as on the iPad).</summary>
+        public bool Reflections { get; set; } = true;
+
+        /// <summary>Graphics > Anisotropic filtering: every texture at 16x, rather than 8x.</summary>
+        public bool FullAnisotropic { get; set; }
+
         /// <summary>
         /// Accessibility > Camera shoulder: 0 the swap button chooses (D-pad up / V, starting on the right), 1 always
         /// the right shoulder, 2 always the left (the button then does nothing).
@@ -187,6 +199,10 @@ namespace DeadSpace.App
                 OriginalCrosshair = DeadSpace.Core.Prefs.GetInt(Prefix + "OriginalCrosshair", 1) != 0,
                 TouchControls = DeadSpace.Core.Prefs.GetInt(Prefix + "TouchControls", 1) != 0,
                 TouchSwapped = DeadSpace.Core.Prefs.GetInt(Prefix + "TouchSwapped", 0) != 0,
+                GyroAiming = DeadSpace.Core.Prefs.GetInt(Prefix + "GyroAiming", 0),
+                Vibration = DeadSpace.Core.Prefs.GetInt(Prefix + "Vibration", 0) != 0,
+                Reflections = DeadSpace.Core.Prefs.GetInt(Prefix + "Reflections", 1) != 0,
+                FullAnisotropic = DeadSpace.Core.Prefs.GetInt(Prefix + "FullAnisotropic", 0) != 0,
                 ShoulderMode = DeadSpace.Core.Prefs.GetInt(Prefix + "ShoulderMode", 0),
                 RunZoomOut = DeadSpace.Core.Prefs.GetInt(Prefix + "RunZoomOut2", 1) != 0,
                 AimKick = DeadSpace.Core.Prefs.GetInt(Prefix + "AimKick", 1) != 0,
@@ -252,6 +268,10 @@ namespace DeadSpace.App
             DeadSpace.Core.Prefs.SetInt(Prefix + "OriginalCrosshair", OriginalCrosshair ? 1 : 0);
             DeadSpace.Core.Prefs.SetInt(Prefix + "TouchControls", TouchControls ? 1 : 0);
             DeadSpace.Core.Prefs.SetInt(Prefix + "TouchSwapped", TouchSwapped ? 1 : 0);
+            DeadSpace.Core.Prefs.SetInt(Prefix + "GyroAiming", GyroAiming);
+            DeadSpace.Core.Prefs.SetInt(Prefix + "Vibration", Vibration ? 1 : 0);
+            DeadSpace.Core.Prefs.SetInt(Prefix + "Reflections", Reflections ? 1 : 0);
+            DeadSpace.Core.Prefs.SetInt(Prefix + "FullAnisotropic", FullAnisotropic ? 1 : 0);
             DeadSpace.Core.Prefs.SetInt(Prefix + "ShoulderMode", ShoulderMode);
             DeadSpace.Core.Prefs.SetInt(Prefix + "RunZoomOut2", RunZoomOut ? 1 : 0);
             DeadSpace.Core.Prefs.SetInt(Prefix + "AimKick", AimKick ? 1 : 0);

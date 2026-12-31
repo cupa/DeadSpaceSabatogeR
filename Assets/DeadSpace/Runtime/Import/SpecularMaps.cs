@@ -19,11 +19,11 @@ namespace DeadSpace.Import
     {
         private const string EnvCube = "textures_uncompressed/texture_cube_spec_";
         private const string CharCube = "textures_uncompressed/texture_char_cube_spec_";
-        private static readonly (string Suffix, CubemapFace Face)[] Faces =
-        {
-            ("px", CubemapFace.PositiveX), ("nx", CubemapFace.NegativeX), ("py", CubemapFace.PositiveY),
-            ("ny", CubemapFace.NegativeY), ("pz", CubemapFace.PositiveZ), ("nz", CubemapFace.NegativeZ),
-        };
+        // The files in the order the original hands them to its cube (+X, -X, +Y, -Y, +Z, -Z), which is not what their
+        // names say, and not the same for the two. Put where they are named, the faces don't meet at their edges and
+        // every reflection that crosses one is cut off along a hard line.
+        internal static readonly string[] EnvFaces = { "px", "nx", "ny", "py", "nz", "pz" };
+        internal static readonly string[] CharFaces = { "nx", "px", "ny", "py", "pz", "nz" };
 
         private readonly IGameFileSystem _files;
         private readonly TextureLibrary _textures;
@@ -59,16 +59,17 @@ namespace DeadSpace.Import
         {
             if (_cubesBuilt) return;
             _cubesBuilt = true;
-            _envCube = Cube(EnvCube);
-            _charCube = Cube(CharCube);
+            _envCube = Cube(EnvCube, EnvFaces);
+            _charCube = Cube(CharCube, CharFaces);
         }
 
-        private Cubemap Cube(string prefix)
+        private Cubemap Cube(string prefix, string[] faces)
         {
             Cubemap cube = null;
-            foreach (var (suffix, face) in Faces)
+            for (var f = 0; f < faces.Length; f++)
             {
-                var path = prefix + suffix + ".m3g";
+                var face = CubemapFace.PositiveX + f;
+                var path = prefix + faces[f] + ".m3g";
                 if (!_files.Exists(path)) return Release(cube);
                 var image = M3gFile.Parse(_files.ReadAllBytes(path)).OfType<M3gImage2D>().FirstOrDefault(i => !i.IsPlaceholder && i.Pixels != null);
                 if (image == null) return Release(cube);

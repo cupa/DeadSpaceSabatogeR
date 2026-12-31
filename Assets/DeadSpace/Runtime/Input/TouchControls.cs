@@ -135,6 +135,10 @@ namespace DeadSpace.Input
             var intents = _input.Touch;
             intents.ClearPresses();
             _input.TiltAltFire = false;
+            var gravity = Vector3.zero;
+            var gyro = GyroAim.Scale > 0f && !_input.IsMenuMode && Time.timeScale > 0f && _input.IsAiming;
+            var felt = gyro && TryReadMotion(out gravity);
+            _input.GyroLookDegrees = GyroAim.Read(gyro, _input.CurrentDevice == ControlDevice.Gamepad, felt, gravity);
             ReadTouches(out var any);
             _gestures.Update(_touches, new Vector2(Screen.width, Screen.height));
             // What a finger did, for reports of taps or swipes not working (the first few dozen).
@@ -271,7 +275,7 @@ namespace DeadSpace.Input
         /// A reading in the device's own frame (its natural orientation) turned to the screen's. The Input System does
         /// this itself unless its setting is off; turning it again would leave it a quarter turn or more out.
         /// </summary>
-        private static Vector3 ToScreen(Vector3 g) => InputSystem.settings.compensateForScreenOrientation ? g : Screen.orientation switch
+        internal static Vector3 ToScreen(Vector3 g) => InputSystem.settings.compensateForScreenOrientation ? g : Screen.orientation switch
         {
             ScreenOrientation.LandscapeLeft => new Vector3(-g.y, g.x, g.z),
             ScreenOrientation.LandscapeRight => new Vector3(g.y, -g.x, g.z),

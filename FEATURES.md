@@ -19,6 +19,8 @@ A PC, Mac, Steam Deck, Android, iPhone and iPad runtime for the 2011 mobile *Dea
 - High frame rates: uncapped, or a frame cap (30, 45, 60, 120, 144 or 240) that holds with VSync on or off.
 - Upscalers: DLSS, FSR 2, STP and FSR 1, plus an Auto setting, each with quality modes. FSR 1 has a sharpness slider.
 - Render scale and MSAA.
+- Reflections can be turned off while keeping the iPad HD textures.
+- Anisotropic filtering at 8x or 16x.
 - Texture upscaling at 2x or 4x, with an HD textures toggle alongside it.
 - Super enemy skins (Graphics, under HD textures): brutes and lurkers can wear the "super" skins that ship unused with the iPad HD art. Off by default.
 - Language option (Gameplay): the game's own text in English, German, Spanish, French, Italian, Japanese, Korean or Simplified Chinese, whichever the loaded game data has. Japanese, Korean and Chinese use the game's Unicode fonts from the APK, or the system's CJK fonts with only the iPad release (its Japanese text is blank, so Japanese needs the APK).
@@ -43,6 +45,8 @@ A PC, Mac, Steam Deck, Android, iPhone and iPad runtime for the 2011 mobile *Dea
 - Mouse wheel and number keys switch weapons.
 - Zero-G jump has its own key.
 - Sensitivity and invert Y.
+- **Gyro aiming** on phones, tablets, the Steam Deck, and PlayStation and Switch Pro controllers on PC, at 1x, 2x or 3x. Off by default.
+- **Vibration** for shots, hits and explosions, on controllers, phones and the Steam Deck. Off by default.
 - Touch controls on touchscreens, with a mirrored layout option and an option to turn touch off.
 
 ## Accessibility

@@ -84,12 +84,19 @@ namespace DeadSpace.Import
         }
 
         /// <summary>
-        /// A material for runtime effects (laser sights, tracers, flashes) using the same shader:
-        /// textured, double-sided, no depth writes, with the given blending.
+        /// The appearance layer of everything the game builds in code (Model::createQuadMesh, Weapon::initBeamBuffers,
+        /// LocatorMesh): after the levels' own blended surfaces (the tram platforms' grime is on 10), which would
+        /// otherwise be laid over them.
         /// </summary>
-        public Material GetEffect(Texture texture, M3gBlending blending)
+        public const int EffectLayer = 50;
+
+        /// <summary>
+        /// A material for runtime effects (laser sights, tracers, the reload icon) using the same shader:
+        /// textured, double-sided, no depth writes, with the given blending and appearance layer.
+        /// </summary>
+        public Material GetEffect(Texture texture, M3gBlending blending, int layer = EffectLayer)
         {
-            var key = new Key(texture, blending);
+            var key = new Key(texture, blending, layer);
             if (_materials.TryGetValue(key, out var material)) return material;
 
             material = new Material(_shader) { name = (texture != null ? texture.name : "effect") + " " + blending };
@@ -213,7 +220,7 @@ namespace DeadSpace.Import
             }
 
             /// <summary>Effect material: double-sided, depth-tested, no depth writes, white tint.</summary>
-            public Key(Texture texture, M3gBlending blending)
+            public Key(Texture texture, M3gBlending blending, int layer)
             {
                 Texture = texture;
                 Blending = blending;
@@ -221,7 +228,7 @@ namespace DeadSpace.Import
                 DepthTest = true;
                 DepthWrite = false;
                 AlphaThreshold = 0;
-                Layer = 0;
+                Layer = layer;
                 Color = Color.white;
                 Animated = null;
             }

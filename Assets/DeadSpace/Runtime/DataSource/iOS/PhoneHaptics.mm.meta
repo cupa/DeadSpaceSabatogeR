@@ -1,0 +1,34 @@
+fileFormatVersion: 2
+guid: 9e1b7b7339c04eab9a8c2dc7bb80319f
+PluginImporter:
+  externalObjects: {}
+  serializedVersion: 3
+  iconMap: {}
+  executionOrder: {}
+  defineConstraints: []
+  isPreloaded: 0
+  isOverridable: 0
+  isExplicitlyReferenced: 0
+  validateReferences: 1
+  platformData:
+    Any:
+      enabled: 0
+      settings: {}
+    Editor:
+      enabled: 0
+      settings:
+        DefaultValueInitialized: true
+    VisionOS:
+      enabled: 1
+      settings: {}
+    iOS:
+      enabled: 1
+      settings:
+        CompileFlags: -fobjc-arc
+        FrameworkDependencies: UIKit;
+    tvOS:
+      enabled: 1
+      settings: {}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

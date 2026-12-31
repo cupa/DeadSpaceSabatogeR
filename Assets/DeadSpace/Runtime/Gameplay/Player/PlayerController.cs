@@ -378,7 +378,7 @@ namespace DeadSpace.Gameplay.Player
         /// <summary>Swings the saw at the enemy in reach, if there is one.</summary>
         public bool TrySlashEnemy()
         {
-            if (!TryGetSlashTarget(out var point, out var target) || !TrySlash(point, CutEnemies)) return false;
+            if (!TryGetSlashTarget(out _, out var target) || !TrySlash(CutEnemies)) return false;
             _sawPrompted = target;
             return true;
         }
@@ -459,15 +459,13 @@ namespace DeadSpace.Gameplay.Player
         public bool CanSlash => HasSaw && !Frozen && !InFullBodyAction && !_health.IsDead;
 
         /// <summary>
-        /// Swings the plasma saw up at <paramref name="target"/> (AC_MELEE_UPWARDS_SLASH); <paramref name="onCut"/>
-        /// runs at the clip's "slash" event, when the blade connects.
+        /// Swings the plasma saw up (AC_MELEE_UPWARDS_SLASH); <paramref name="onCut"/> runs at the clip's "slash"
+        /// event, when the blade connects. He swings the way he stands (GameObjectPlayable::startSlash turns him to
+        /// nothing): the camera is behind him, so turning him to the target threw the whole view round.
         /// </summary>
-        public bool TrySlash(Vector3 target, Action onCut)
+        public bool TrySlash(Action onCut)
         {
             if (!CanSlash) return false;
-            var toTarget = target - transform.position;
-            toTarget.y = 0f;
-            if (toTarget.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(toTarget);
             PlaySequence(IsaacRig.Clips.Slash, onCut);
             return true;
         }
@@ -681,6 +679,9 @@ namespace DeadSpace.Gameplay.Player
             // through a jump, though: the view rides the flight and then eases behind where he will stand, while his
             // own facing tumbles as he swings round onto the surface (following it, the view lurched and snapped).
             if (_camera != null) _camera.LockedBehind = original && (_zeroG == null || !_zeroG.InFlight);
+            // Paused, he stays as he is: with no time passing a change of clip has no blend and shows at once, so the
+            // run button (also a menu's previous tab) flicked him between his walk and his run behind the options.
+            if (dt <= 0f) return;
 
             if (_health.IsDead)
             {

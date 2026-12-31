@@ -381,6 +381,7 @@ namespace DeadSpace.App
             ServiceRegistry.Register(_effects);
             _touch = gameObject.AddComponent<TouchControls>();
             _touch.Initialize(_input);
+            gameObject.AddComponent<Rumble>().Initialize(_input);
             _touch.CanRaise = () => _player != null && _player.CanRaiseWeapon;
             _touch.HoldsFire = () => _player != null && _player.HoldsFire;
             _touch.HoldingKinesis = () => _player != null && _player.HoldingKinesis;

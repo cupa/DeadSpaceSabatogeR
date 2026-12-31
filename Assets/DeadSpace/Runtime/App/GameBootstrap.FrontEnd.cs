@@ -602,6 +602,8 @@ namespace DeadSpace.App
                 _player.OriginalCamera = _settings.OriginalCamera;
             }
             if (_input != null) _input.TouchEnabled = _settings.TouchControls;
+            GyroAim.Scale = Mathf.Clamp(_settings.GyroAiming, 0, 3);
+            Rumble.Enabled = _settings.Vibration;
             // Accessibility: the camera's shoulder, the pad's layout and the menus' sides, each on its own.
             ThirdPersonCamera.ShoulderMode = Mathf.Clamp(_settings.ShoulderMode, 0, 2);
             ThirdPersonCamera.RunZoomOut = _settings.RunZoomOut;
@@ -720,6 +722,16 @@ namespace DeadSpace.App
                     _choices.Add(new OptionChoice("Touch controls", () => Settings.TouchControls ? "On" : "Off", _ =>
                     {
                         Settings.TouchControls = !Settings.TouchControls;
+                        _game.ApplySettings();
+                    }) { Category = OptionCategory.Controls, Leading = true });
+                    _choices.Add(new OptionChoice("Gyro aiming", () => !GyroAim.Available ? "-" : Settings.GyroAiming <= 0 ? "Off" : $"{Settings.GyroAiming}x", d =>
+                    {
+                        Settings.GyroAiming = Wrap(Settings.GyroAiming + d, 4);
+                        _game.ApplySettings();
+                    }) { Category = OptionCategory.Controls, Leading = true, Enabled = () => GyroAim.Available });
+                    _choices.Add(new OptionChoice("Vibration", () => Settings.Vibration ? "On" : "Off", _ =>
+                    {
+                        Settings.Vibration = !Settings.Vibration;
                         _game.ApplySettings();
                     }) { Category = OptionCategory.Controls, Leading = true });
                     // Accessibility: for left-handed players, each change on its own.

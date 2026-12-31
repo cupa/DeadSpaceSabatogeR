@@ -220,7 +220,7 @@ namespace DeadSpace.Gameplay.Effects
 
             var texture = particle.TextureFile.Length > 0 ? _assets.Textures.GetFile(TextureDirectory + particle.TextureFile) : null;
             var blending = particle.BlendMode == AdditiveBlend ? M3gBlending.AlphaAdd : M3gBlending.Alpha;
-            renderer.sharedMaterial = _assets.Materials.GetEffect(texture, blending);
+            renderer.sharedMaterial = _assets.Materials.GetEffect(texture, blending, particle.Layer);
         }
 
         private sealed class Instance

@@ -21,6 +21,8 @@ namespace DeadSpace.Gameplay.Weapons
     /// </summary>
     internal sealed class BurstRifleAction : WeaponAction
     {
+        // WeaponBurstRifle puts its two strips on this appearance layer.
+        private const int StripLayer = 75;
         private const float ShotInterval = 0.04f;
         private const float Scatter = 0.1f;
         private const float MaxHeat = 5f;
@@ -264,7 +266,7 @@ namespace DeadSpace.Gameplay.Weapons
             mesh.RecalculateBounds();
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var renderer = go.AddComponent<MeshRenderer>();
-            renderer.sharedMaterial = Context.Assets.Materials.GetEffect(texture, M3gBlending.AlphaAdd);
+            renderer.sharedMaterial = Context.Assets.Materials.GetEffect(texture, M3gBlending.AlphaAdd, StripLayer);
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             return renderer;
         }

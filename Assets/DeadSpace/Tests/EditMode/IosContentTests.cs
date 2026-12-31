@@ -26,6 +26,47 @@ namespace DeadSpace.Tests
             return new IpaFileSystem(path);
         }
 
+        /// <summary>
+        /// The iPad's models in the scenes laid out for the normal ones: every piece drawn stays about where the normal
+        /// one is (the mines' black slabs hung over the walkways, hiding their ceilings).
+        /// </summary>
+        [Test]
+        public void HdPieces_StandWhereTheNormalOnesDo([NUnit.Framework.Range(0, 20)] int number)
+        {
+            using var files = new LayeredFileSystem(null, Ipa());
+            if (!files.HasHd) Assert.Ignore("Not the iPad release.");
+            var index = new LevelIndex(files.ReadAllBytes(LevelIndex.Path));
+            var entry = number < index.Levels.Count ? index.Levels[number] : index.Survival[number - index.Levels.Count];
+            var normal = Drawn(files, entry, hd: false);
+            var hd = Drawn(files, entry, hd: true);
+            var wrong = new System.Collections.Generic.List<string>();
+            foreach (var (path, box) in hd)
+                if (normal.TryGetValue(path, out var was) && (box.center - was.center).magnitude > 1f)
+                    wrong.Add($"{path} by {box.center - was.center:F1}");
+            Assert.That(hd.Count, Is.GreaterThan(5)); // a tram ride is little more than the tram
+            Assert.That(wrong, Is.Empty, entry.Id + ": " + string.Join("; ", wrong));
+        }
+
+        private static System.Collections.Generic.Dictionary<string, Bounds> Drawn(LayeredFileSystem files, LevelEntry entry, bool hd)
+        {
+            files.UseHd = hd;
+            using var assets = new DeadSpace.Import.GameAssets(files, Shader.Find("DeadSpace/Unlit"));
+            var level = new LevelLoader(files, assets.Models, assets.Meshes, assets.Materials).Load(entry.SceneFile);
+            try
+            {
+                var drawn = new System.Collections.Generic.Dictionary<string, Bounds>();
+                foreach (var piece in level.Root.GetComponentsInChildren<MeshRenderer>())
+                {
+                    if (!piece.enabled) continue;
+                    var path = "";
+                    for (var t = piece.transform; t != level.Root.transform; t = t.parent) path = $"/{t.name}#{t.GetSiblingIndex()}{path}";
+                    drawn[path] = piece.bounds;
+                }
+                return drawn;
+            }
+            finally { UnityEngine.Object.DestroyImmediate(level.Root); }
+        }
+
         private static SurvivalSession NewSession(SurvivalMode mode)
         {
             var session = new GameObject("SurvivalTest").AddComponent<SurvivalSession>();

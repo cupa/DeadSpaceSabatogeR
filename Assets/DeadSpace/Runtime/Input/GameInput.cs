@@ -197,6 +197,7 @@ namespace DeadSpace.Input
             if (menu)
             {
                 _gameplay.Disable();
+                _sprintLatched = false;
                 _menu.Enable();
             }
             else
@@ -254,6 +255,8 @@ namespace DeadSpace.Input
             get
             {
                 if (TouchOnly) return Touch.Running;
+                // The buttons are read directly here, which a menu's switching the gameplay controls off doesn't stop.
+                if (!_gameplay.enabled) return _sprintLatched = false;
                 UpdateSprintLatch();
                 if (_sprintLatched) return true;
                 foreach (var control in _run.controls)
@@ -341,7 +344,7 @@ namespace DeadSpace.Input
         private bool LegacySticks(out Vector2 move, out Vector2 look)
         {
             move = look = default;
-            if (StickLayout < PadLayout.Legacy || CurrentDevice != ControlDevice.Gamepad || Gamepad.current is not { } pad) return false;
+            if (!_gameplay.enabled || StickLayout < PadLayout.Legacy || CurrentDevice != ControlDevice.Gamepad || Gamepad.current is not { } pad) return false;
             var left = pad.leftStick.ReadValue();
             var right = pad.rightStick.ReadValue();
             if (StickLayout == PadLayout.Legacy)
@@ -377,6 +380,9 @@ namespace DeadSpace.Input
 
         /// <summary>The touch look pad's turn this frame, in degrees (zero unless touch is in use).</summary>
         public Vector2 TouchLookDegrees => TouchOnly ? Touch.LookDegrees : Vector2.zero;
+
+        /// <summary>The device's own turn this frame as the raised weapon's aim, in degrees (<see cref="GyroAim"/>).</summary>
+        public Vector2 GyroLookDegrees { get; set; }
 
         // ---- combat: aiming is held, firing is a press while aiming ----
         public bool IsAiming => (TouchOnly ? Touch.Aiming : _aim.IsPressed()) || HoldAim;

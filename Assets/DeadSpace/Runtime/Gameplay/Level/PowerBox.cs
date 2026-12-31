@@ -73,7 +73,7 @@ namespace DeadSpace.Gameplay.Level
                 _sounds?.Play(ShieldSound, transform.position);
                 return;
             }
-            _player.TrySlash(InteractPosition, () => _triggers.Fire(TriggerKind.Use));
+            _player.TrySlash(() => _triggers.Fire(TriggerKind.Use));
         }
 
         /// <summary>The shield in front of the box and where its opening motion sits on its track.</summary>

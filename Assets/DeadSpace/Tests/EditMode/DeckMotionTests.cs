@@ -49,5 +49,25 @@ namespace DeadSpace.Tests
             motion.Update(turned, 0.06f);
             Assert.IsTrue(motion.Tilted);
         }
+
+        [Test]
+        public void AStateReportGivesTheGyroInDegreesASecond()
+        {
+            var report = Report(0, 16384, 0);
+            foreach (var (at, v) in new[] { (30, (short)16384), (32, (short)-8192), (34, (short)4096) })
+            {
+                report[at] = (byte)v;
+                report[at + 1] = (byte)(v >> 8);
+            }
+            Assert.IsTrue(DeckMotion.TryParseTurn(report, 64, out var rate));
+            Assert.Less(Vector3.Distance(new Vector3(1000f, -500f, 250f), rate), 0.01f);
+            Assert.IsFalse(DeckMotion.TryParseTurn(report, 32, out _));
+        }
+
+        [Test]
+        public void RumbleIsAskedForAsTheLinuxDriverDoes()
+        {
+            Assert.AreEqual(new byte[] { 0xEB, 9, 0, 0, 0, 0x34, 0x12, 0xFF, 0xFF, 2, 0 }, DeckMotion.RumbleMessage(0x1234, 0xFFFF));
+        }
     }
 }

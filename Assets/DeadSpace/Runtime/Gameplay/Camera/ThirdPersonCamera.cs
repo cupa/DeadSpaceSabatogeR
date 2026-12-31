@@ -298,7 +298,8 @@ namespace DeadSpace.Gameplay.Camera
             var look = (_input.LookDelta * mouseSensitivity + _input.LookRate * (stickTurnRate * Time.deltaTime)
                         + _input.TouchLookDegrees) * Sensitivity;
             if (InvertY) look.y = -look.y;
-            return look * (IsAiming ? aimSensitivityScale : 1f);
+            // The gyro turns the raised weapon by the device's own angle, whatever the look sensitivity.
+            return IsAiming ? look * aimSensitivityScale + _input.GyroLookDegrees : look;
         }
 
         /// <summary>The target's heading in the camera's frame, in degrees.</summary>
@@ -499,22 +500,7 @@ namespace DeadSpace.Gameplay.Camera
                     t * Mathf.SmoothStep(0f, 1f, _ripperAimBlend));
             }
 
-            // Keep the camera on the near side of walls, checking pivot → shoulder → camera.
-            shoulderPoint = Unblocked(pivot, shoulderPoint);
-            var boom = desired - shoulderPoint;
-            var full = boom.magnitude;
-            var allowed = full > 1e-4f ? ClearDistance(shoulderPoint, boom / full, full) : 0f;
-            // Pull in at once so walls never come between, but let go gently so it doesn't jump back and forth.
-            // With the ripper the boom also changes length as the gun moves: with no wall in the way, now or just before,
-            // the view keeps up with it.
-            var clearOfWalls = allowed >= full - 1e-4f;
-            var followsGun = _ripperAimBlend > 0f && clearOfWalls && _boomFull;
-            _boomLength = _boomLength < 0f || allowed < _boomLength || followsGun ? allowed : Mathf.MoveTowards(_boomLength, allowed, releaseSpeed * dt);
-            _boomFull = clearOfWalls && _boomLength >= full - 1e-4f;
-            var position = full > 1e-4f ? shoulderPoint + boom / full * _boomLength : desired;
-            // Nor inside a doorway's wall thickness while the player is outside it (see CameraVolumes).
-            position = CameraVolumes.KeepOut(pivot, shoulderPoint, position, rotation * Vector3.forward, SurfaceGap);
-            position = InFrontOfSurfaces(pivot, shoulderPoint, position);
+            var position = LockedBehind ? Swept(pivot, desired) : FreeBoom(pivot, shoulderPoint, desired, rotation, dt);
 
             _gunHoldBlend = Mathf.MoveTowards(_gunHoldBlend, GunHolds ? 1f : 0f, dt / RipperBlendSeconds);
             if (_gunHoldBlend > 0f)
@@ -533,6 +519,48 @@ namespace DeadSpace.Gameplay.Camera
             }
 
             transform.SetPositionAndRotation(position, rotation);
+        }
+
+        /// <summary>
+        /// The original camera's collision (CameraSourcePlayer::update): one 0.05 m sphere swept from Isaac, at the
+        /// camera's own height, straight to its place. It stops where that first touches, never nearer than a quarter
+        /// of the way, and is back the moment the way is clear, so nothing ever stands between it and him.
+        /// </summary>
+        private Vector3 Swept(Vector3 pivot, Vector3 desired)
+        {
+            _boomLength = -1f; // the free camera's, should he go back to it
+            var reach = desired - pivot;
+            var length = reach.magnitude;
+            if (length < 1e-4f) return desired;
+            var direction = reach / length;
+            var clear = ClearDistance(pivot, direction, length, AnchorSweepRadius);
+            // The engine's sphere passes through a wall it starts against, or meets from behind; a line doesn't.
+            var backfaces = Physics.queriesHitBackfaces;
+            Physics.queriesHitBackfaces = true;
+            clear = Mathf.Min(clear, LineDistance(pivot, direction, length));
+            Physics.queriesHitBackfaces = backfaces;
+            return pivot + reach * Mathf.Max(clear / length, AnchorMinFraction);
+        }
+
+        /// <summary>The free camera's boom, over the shoulder and back: pulled in by walls, let out gently.</summary>
+        private Vector3 FreeBoom(Vector3 pivot, Vector3 shoulderPoint, Vector3 desired, Quaternion rotation, float dt)
+        {
+            // Keep the camera on the near side of walls, checking pivot → shoulder → camera.
+            shoulderPoint = Unblocked(pivot, shoulderPoint);
+            var boom = desired - shoulderPoint;
+            var full = boom.magnitude;
+            var allowed = full > 1e-4f ? ClearDistance(shoulderPoint, boom / full, full) : 0f;
+            // Pull in at once so walls never come between, but let go gently so it doesn't jump back and forth.
+            // With the ripper the boom also changes length as the gun moves: with no wall in the way, now or just before,
+            // the view keeps up with it.
+            var clearOfWalls = allowed >= full - 1e-4f;
+            var followsGun = _ripperAimBlend > 0f && clearOfWalls && _boomFull;
+            _boomLength = _boomLength < 0f || allowed < _boomLength || followsGun ? allowed : Mathf.MoveTowards(_boomLength, allowed, releaseSpeed * dt);
+            _boomFull = clearOfWalls && _boomLength >= full - 1e-4f;
+            var position = full > 1e-4f ? shoulderPoint + boom / full * _boomLength : desired;
+            // Nor inside a doorway's wall thickness while the player is outside it (see CameraVolumes).
+            position = CameraVolumes.KeepOut(pivot, shoulderPoint, position, rotation * Vector3.forward, SurfaceGap);
+            return InFrontOfSurfaces(pivot, shoulderPoint, position);
         }
 
         private Vector3 Unblocked(Vector3 from, Vector3 to)
@@ -567,6 +595,14 @@ namespace DeadSpace.Gameplay.Camera
             var length = delta.magnitude;
             if (length < 1e-4f) return false;
             var direction = delta / length;
+            var nearest = LineDistance(from, direction, length);
+            if (nearest >= length) return false;
+            stop = from + direction * Mathf.Max(0f, nearest - SurfaceGap);
+            return true;
+        }
+
+        private float LineDistance(Vector3 from, Vector3 direction, float length)
+        {
             var count = Physics.RaycastNonAlloc(from, direction, _hits, length, _collisionMask, QueryTriggerInteraction.Ignore);
             var nearest = length;
             for (var i = 0; i < count; i++)
@@ -575,9 +611,7 @@ namespace DeadSpace.Gameplay.Camera
                 if ((hit.rigidbody != null && !hit.rigidbody.isKinematic) || IsMovingDoor(hit.collider)) continue;
                 nearest = Mathf.Min(nearest, hit.distance);
             }
-            if (nearest >= length) return false;
-            stop = from + direction * Mathf.Max(0f, nearest - SurfaceGap);
-            return true;
+            return nearest;
         }
 
         /// <summary>
@@ -594,9 +628,12 @@ namespace DeadSpace.Gameplay.Camera
         /// How far the camera can go along a ray before touching the level. Loose physics props (crates, one
         /// held by kinesis) don't count: the camera passing near them shouldn't make it jump.
         /// </summary>
-        private float ClearDistance(Vector3 from, Vector3 direction, float length)
+        private float ClearDistance(Vector3 from, Vector3 direction, float length) =>
+            ClearDistance(from, direction, length, collisionRadius);
+
+        private float ClearDistance(Vector3 from, Vector3 direction, float length, float radius)
         {
-            var count = Physics.SphereCastNonAlloc(from, collisionRadius, direction, _hits, length, _collisionMask,
+            var count = Physics.SphereCastNonAlloc(from, radius, direction, _hits, length, _collisionMask,
                 QueryTriggerInteraction.Ignore);
             var clear = length;
             for (var i = 0; i < count; i++)

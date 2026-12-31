@@ -10,7 +10,8 @@ using Debug = UnityEngine.Debug;
 namespace DeadSpace.Input
 {
     /// <summary>
-    /// The Steam Deck's accelerometer, for the touch controls' tilt (alt fire) and shake (zero-G jump). Unity sees no
+    /// The Steam Deck's motion sensors, for the touch controls' tilt (alt fire) and shake (zero-G jump) and gyro aiming,
+    /// and its rumble (<see cref="Rumble"/>). Unity sees no
     /// accelerometer on the Deck: Steam hides its built-in controller behind a virtual gamepad. The controller's own
     /// reports still reach /dev/hidraw (Steam's udev rules let the signed-in user use Valve devices, and a hidraw
     /// device hands every reader each report), so this reads them directly: natively on Linux, and under Proton
@@ -38,6 +39,9 @@ namespace DeadSpace.Input
         private const byte DeckStateReport = 9;
         private const int AccelOffset = 24;
         private const float CountsPerG = 16384f;
+        // The gyro follows the accelerometer, in the same frame: ±2000 degrees a second full scale.
+        private const int GyroOffset = 30;
+        private const float CountsPerDegree = 32768f / 2000f;
         // A reading older than this is stale (the controller went away, or the reader stopped).
         private const int StaleMilliseconds = 500;
         // Zeros for this long while reports come in: the sensor is off; ask again at most this often.
@@ -49,7 +53,7 @@ namespace DeadSpace.Input
         private static bool _started;
         private static string _root, _controller;
         private static readonly List<FileStream> Streams = new();
-        private static long _packed;
+        private static long _packed, _packedTurn;
         private static int _lastTick, _lastNonZero, _lastAsk;
         private static volatile bool _seen;
 
@@ -73,6 +77,27 @@ namespace DeadSpace.Input
             g = ToScreen((short)packed, (short)(packed >> 16), (short)(packed >> 32));
             return true;
         }
+
+        /// <summary>How fast the Deck is turning, degrees a second about the screen's x, y and z; false as <see cref="TryRead"/>.</summary>
+        public static bool TryReadTurn(out Vector3 rate)
+        {
+            rate = default;
+            if (!TryRead(out _)) return false;
+            var packed = Interlocked.Read(ref _packedTurn);
+            rate = new Vector3((short)packed, (short)(packed >> 16), (short)(packed >> 32)) / CountsPerDegree;
+            return true;
+        }
+
+        /// <summary>One report's gyro, in degrees a second in the screen's frame, if it is the Deck's state.</summary>
+        public static bool TryParseTurn(byte[] report, int length, out Vector3 rate)
+        {
+            rate = default;
+            if (length < GyroOffset + 6 || !TryRaw(report, length, out _, out _, out _)) return false;
+            rate = new Vector3(Short(report, GyroOffset), Short(report, GyroOffset + 2), Short(report, GyroOffset + 4)) / CountsPerDegree;
+            return true;
+        }
+
+        private static short Short(byte[] report, int at) => (short)(report[at] | report[at + 1] << 8);
 
         /// <summary>One report as read from hidraw: the accelerometer in the screen's frame, if it is the Deck's state.</summary>
         public static bool TryParse(byte[] report, int length, out Vector3 g)
@@ -199,6 +224,9 @@ namespace DeadSpace.Input
                             AskForMotion();
                         continue;
                     }
+                    if (n >= GyroOffset + 6)
+                        Interlocked.Exchange(ref _packedTurn, (ushort)Short(buffer, GyroOffset) |
+                            (long)(ushort)Short(buffer, GyroOffset + 2) << 16 | (long)(ushort)Short(buffer, GyroOffset + 4) << 32);
                     Interlocked.Exchange(ref _packed, (ushort)x | (long)(ushort)y << 16 | (long)(ushort)z << 32);
                     Volatile.Write(ref _lastNonZero, now);
                     Volatile.Write(ref _lastTick, now);
@@ -220,7 +248,11 @@ namespace DeadSpace.Input
             if (device == null) return;
             try
             {
-                if (Native) SendNative("/" + device);
+                if (Native)
+                {
+                    SendNative("/" + device, ImuOn);
+                    Debug.Log("[DeckMotion] Motion sensor turned on.");
+                }
                 else SendThroughHelper("/" + device);
             }
             catch (Exception e)
@@ -240,10 +272,10 @@ namespace DeadSpace.Input
 
         private const int ORdWr = 2;
 
-        private static void SendNative(string path)
+        private static void SendNative(string path, byte[] message)
         {
             var report = new byte[ReportSize + 1]; // report number 0, then the message
-            Array.Copy(ImuOn, 0, report, 1, ImuOn.Length);
+            Array.Copy(message, 0, report, 1, message.Length);
             // HIDIOCSFEATURE(len) = _IOC(_IOC_READ | _IOC_WRITE, 'H', 0x06, len)
             var request = (3UL << 30) | ((ulong)report.Length << 16) | ((ulong)'H' << 8) | 0x06;
             var fd = LibcOpen(path, ORdWr);
@@ -256,7 +288,56 @@ namespace DeadSpace.Input
             {
                 LibcClose(fd);
             }
-            Debug.Log("[DeckMotion] Motion sensor turned on.");
+        }
+
+        // ---- rumble ----
+
+        // The motors run down by themselves, so a shake is asked for again this often until it ends.
+        private const int RumbleAgainMilliseconds = 40;
+        private static readonly AutoResetEvent RumbleChanged = new(false);
+        private static int _rumble;
+        private static bool _rumbling;
+
+        /// <summary>
+        /// Shakes the Deck (0-1 for each side's motor, deep and light) until told otherwise. Only the Linux build needs
+        /// it: under Proton the pad Steam makes takes rumble as any other does. Does nothing off the Deck.
+        /// </summary>
+        public static void Rumble(float low, float high)
+        {
+            if (!Native) return;
+            var ask = Mathf.RoundToInt(Mathf.Clamp01(low) * 65535f) << 16 | Mathf.RoundToInt(Mathf.Clamp01(high) * 65535f);
+            if (ask == Volatile.Read(ref _rumble)) return;
+            Start();
+            if (_controller == null) return;
+            Volatile.Write(ref _rumble, ask);
+            if (!_rumbling)
+            {
+                _rumbling = true;
+                new Thread(RunRumble) { IsBackground = true, Name = "DeckMotion rumble" }.Start();
+            }
+            RumbleChanged.Set();
+        }
+
+        /// <summary>ID_TRIGGER_RUMBLE_CMD, as SDL and Linux's own hid-steam send it: type, intensity, left and right speed, left and right gain.</summary>
+        public static byte[] RumbleMessage(ushort low, ushort high) =>
+            new byte[] { 0xEB, 9, 0, 0, 0, (byte)low, (byte)(low >> 8), (byte)high, (byte)(high >> 8), 2, 0 };
+
+        private static void RunRumble()
+        {
+            try
+            {
+                while (true)
+                {
+                    if (Volatile.Read(ref _rumble) == 0) RumbleChanged.WaitOne();
+                    else RumbleChanged.WaitOne(RumbleAgainMilliseconds);
+                    var ask = Volatile.Read(ref _rumble);
+                    SendNative("/" + _controller, RumbleMessage((ushort)(ask >> 16), (ushort)ask));
+                }
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[DeckMotion] No rumble: {e.Message}");
+            }
         }
 
         private const string HelperScript = "/tmp/deadspace_deck_motion.py";

@@ -63,6 +63,8 @@ Shader "DeadSpace/Unlit"
         // Scene-wide tint (quarantine lights), stored as how much each channel is darkened so that the
         // default of zero means no change.
         half4 _DeadSpaceWorldDarken;
+        // The options' Reflections, off.
+        half _DeadSpaceNoReflections;
         // Scene-wide distance fog (a hallucination's fog override): x near, y far (metres), z on (1) or off (0).
         float4 _DeadSpaceWorldFog;
         half4 _DeadSpaceWorldFogColor;
@@ -122,8 +124,9 @@ Shader "DeadSpace/Unlit"
                 output.color = input.color * _BaseColor * _EnvTint;
                 float distance = length(TransformObjectToWorld(input.positionOS.xyz) - _WorldSpaceCameraPos);
                 #if defined(_SPECCUBE_ON)
+                // Both made unit length here and left as they come across the surface, as the original's shader does.
                 output.normalWS = TransformObjectToWorldNormal(input.normalOS);
-                output.viewWS = TransformObjectToWorld(input.positionOS.xyz) - _WorldSpaceCameraPos;
+                output.viewWS = normalize(_WorldSpaceCameraPos - TransformObjectToWorld(input.positionOS.xyz));
                 #endif
                 output.fog = _FogAmount * _DeadSpaceWorldFog.z * saturate((distance - _DeadSpaceWorldFog.x) / max(0.01, _DeadSpaceWorldFog.y - _DeadSpaceWorldFog.x));
                 return output;
@@ -136,12 +139,17 @@ Shader "DeadSpace/Unlit"
                 clip(color.a - _Cutoff);
                 #endif
                 #if defined(_SPECCUBE_ON)
-                float3 reflected = reflect(normalize(input.viewWS), normalize(input.normalWS));
+                // The original reflects the direction to the eye, not from it, and its cubes are drawn for that. Its
+                // world's z runs the other way to Unity's.
+                if (_DeadSpaceNoReflections < 0.5)
+                {
+                float3 reflected = reflect(input.viewWS, input.normalWS) * float3(1, 1, -1);
                 half3 shine = SAMPLE_TEXTURECUBE(_ReflectCube, sampler_ReflectCube, reflected).rgb;
-                // Lit as the surface under it is (its tint, a dark corner's dimming): the cube map factor goes with
-                // the model's brightness factor in the original. Added at full strength it stayed bright on a
-                // dimmed creature, a blue-purple sheen over the brute's dark jaw.
-                color.rgb += SAMPLE_TEXTURE2D(_SpecMap, sampler_SpecMap, input.uv).rgb * shine * _SpecStrength * input.color.rgb;
+                // As bright as the surface under it is lit, in the original's own weights (only how bright, not the
+                // light's colour).
+                color.rgb += SAMPLE_TEXTURE2D(_SpecMap, sampler_SpecMap, input.uv).rgb * shine * _SpecStrength *
+                    dot(input.color.rgb, half3(0.35, 0.55, 0.1));
+                }
                 #endif
                 // Multiplied-in layers (blend DstColor, e.g. the fans' blade shadows) scale what is already
                 // drawn, which is darkened once already. Additive layers (lights, beams, screens) keep their own

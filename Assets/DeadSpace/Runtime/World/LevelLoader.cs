@@ -178,6 +178,7 @@ namespace DeadSpace.World
             if (!TryResolveMesh(component, out var source, out var modelFile)) return;
             var mesh = _meshes.Build(source.VertexBuffer, _indexBuffers);
             if (mesh == null) return;
+            FollowMovedOrigin(go.transform.parent, component, source, modelFile);
 
             _sharedMaterials.Clear();
             for (var i = 0; i < _indexBuffers.Count; i++)
@@ -189,6 +190,42 @@ namespace DeadSpace.World
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             renderer.receiveShadows = false;
             renderer.enabled = visible;
+        }
+
+        /// <summary>
+        /// The iPad's models are drawn at the places the scene gives the normal ones' nodes. A few of their pieces were
+        /// modelled about another origin, with their node moved the other way to make up for it (the mines' walkways'
+        /// black "blocker" slabs, which belong under the floor), and at the normal model's place they stand metres off,
+        /// across the ceiling. Such a piece's node is moved as its own model moves it.
+        /// </summary>
+        private void FollowMovedOrigin(Transform node, SbinObject component, M3gMesh mesh, string modelFile)
+        {
+            // Only a part of a piece: the pieces themselves (right below the model's root) stand where the scene says.
+            if (node == null || mesh.Parent is not { Parent: { Parent: not null } } own) return;
+            var moved = CoordinateSystem.Position(own.Translation.X, own.Translation.Y, own.Translation.Z);
+            if ((moved - node.localPosition).sqrMagnitude < OriginMoved * OriginMoved) return;
+            var normal = _models.FindNormalMeshFor(modelFile, component["VertexBuffer"].AsObject()["path"].AsString());
+            if (normal?.VertexBuffer?.Positions == null || normal.Parent is not { } was) return;
+            moved -= CoordinateSystem.Position(was.Translation.X, was.Translation.Y, was.Translation.Z);
+            if (moved.sqrMagnitude < OriginMoved * OriginMoved) return;
+            var left = Centre(mesh.VertexBuffer) + moved - Centre(normal.VertexBuffer);
+            if (left.sqrMagnitude < moved.sqrMagnitude * 0.25f) node.localPosition += moved;
+        }
+
+        private const float OriginMoved = 0.25f;
+
+        private static Vector3 Centre(M3gVertexBuffer vertices)
+        {
+            var array = vertices.Positions;
+            Vector3 min = Vector3.positiveInfinity, max = Vector3.negativeInfinity;
+            for (var v = 0; v < array.VertexCount; v++)
+            {
+                var at = new Vector3(array.Get(v, 0), array.Get(v, 1), array.Get(v, 2));
+                min = Vector3.Min(min, at);
+                max = Vector3.Max(max, at);
+            }
+            var centre = (min + max) * 0.5f * vertices.PositionScale;
+            return CoordinateSystem.Position(centre.x + vertices.PositionBias.X, centre.y + vertices.PositionBias.Y, centre.z + vertices.PositionBias.Z);
         }
 
         private void AddMeshCollider(GameObject go, SbinObject component)

@@ -16,11 +16,15 @@ namespace DeadSpace.Gameplay.Combat
         private static readonly HashSet<IDamageable> Done = new();
         private static readonly List<Collider> Parts = new();
 
+        /// <summary>A blast went off: where, and how far it does harm.</summary>
+        public static event System.Action<Vector3, float> Exploded;
+
         /// <param name="exclude">What set it off, if it shouldn't be hit by its own blast.</param>
         /// <param name="partHit">Each body part hit, at its middle (for blood).</param>
         public static void Explode(Vector3 centre, float radius, float damage, DamageSource source, int worldMask,
             Object exclude = null, System.Action<Vector3> partHit = null)
         {
+            Exploded?.Invoke(centre, radius);
             var count = Physics.OverlapSphereNonAlloc(centre, radius, Near, GameLayers.WeaponMask | (1 << GameLayers.Player),
                 QueryTriggerInteraction.Collide);
             Done.Clear();

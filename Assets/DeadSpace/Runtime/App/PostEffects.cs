@@ -45,8 +45,17 @@ namespace DeadSpace.App
         private Vignette _vignette;
         private ChromaticAberration _aberration;
 
-        /// <summary>The renderer's SSAO feature, if it has one (off until ambient occlusion is chosen).</summary>
+        /// <summary>The name of the renderer's SSAO feature for phones and tablets (the other is for everything else).</summary>
+        public const string PhoneOcclusion = "PhoneAmbientOcclusion";
+
+        /// <summary>The renderer's SSAO feature in use, if it has one (off until ambient occlusion is chosen).</summary>
         public ScreenSpaceAmbientOcclusion Occlusion { get; set; }
+
+        /// <summary>
+        /// The bloom and ambient occlusion are drawn the cheaper way, for a phone or tablet: its screen has as many
+        /// pixels as a PC's for a fraction of the power (a Pixel 5 drew 23 frames a second with the PC's occlusion).
+        /// </summary>
+        public bool OnPhone { get; set; } = Application.isMobilePlatform;
 
         /// <summary>Whether any screen effect is on (the camera then needs its post-processing pass).</summary>
         public bool Active { get; private set; }
@@ -95,10 +104,14 @@ namespace DeadSpace.App
             }
             Set("Intensity", OcclusionIntensity[level]);
             Set("Radius", OcclusionRadius[level]);
-            Set("Downsample", false);
+            // The qualities below must be those the renderer asset is saved with, and it must be saved switched on: a build
+            // keeps only the shaders the asset itself uses, and without them the effect silently draws nothing.
+            // So a phone's has a feature of its own (PhoneOcclusion): fewer samples, at half the resolution, blurred once.
+            Set("Downsample", OnPhone);
+            SetEnum("BlurQuality", OnPhone ? "Low" : "High");
             Set("Falloff", 20f);
-            SetEnum("NormalSamples", "High");
-            SetEnum("Samples", level == 1 ? "Medium" : "High");
+            SetEnum("NormalSamples", OnPhone ? "Low" : "High");
+            SetEnum("Samples", OnPhone ? "Low" : "High");
         }
 
         private void Create()
@@ -122,7 +135,10 @@ namespace DeadSpace.App
             _bloom = profile.Add<Bloom>(true);
             _bloom.threshold.value = BloomThreshold;
             _bloom.scatter.value = 0.7f;
-            _bloom.highQualityFiltering.value = true;
+            // From a quarter of the resolution, one halving fewer reaches as wide a glow.
+            _bloom.highQualityFiltering.value = !OnPhone;
+            _bloom.downscale.value = OnPhone ? BloomDownscaleMode.Quarter : BloomDownscaleMode.Half;
+            _bloom.maxIterations.value = OnPhone ? 5 : 6;
 
             _vignette = profile.Add<Vignette>(true);
             _vignette.color.value = Color.black;

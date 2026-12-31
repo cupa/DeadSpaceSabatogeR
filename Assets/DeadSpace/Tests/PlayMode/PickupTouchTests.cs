@@ -87,7 +87,9 @@ namespace DeadSpace.Tests
                 ?.GetValue(Object.FindAnyObjectByType<TouchControls>());
             var player = Object.FindAnyObjectByType<PlayerController>();
             return $"device {game?.CurrentDevice}, menu {game?.IsMenuMode}, time {Time.timeScale}, screen {Screen.width}x{Screen.height}, " +
-                   $"frozen {player.Frozen}, grappled {player.IsGrappled}, dead {player.Health.IsDead}";
+                   $"frozen {player.Frozen}, grappled {player.IsGrappled}, dead {player.Health.IsDead}, touch on {game?.TouchEnabled}, " +
+                   $"last touch {game?.LastTouchTime} of {Time.unscaledTime}, clock {InputState.currentTime}, " +
+                   $"finger {Touchscreen.current?.primaryTouch.startTime.ReadValue()}, screens {InputSystem.devices.Count(d => d is Touchscreen)}, focus {Application.isFocused}";
         }
 
         private IEnumerator Tap(Vector2 at)

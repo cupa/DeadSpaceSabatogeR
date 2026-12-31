@@ -26,7 +26,28 @@ namespace DeadSpace.Import
         /// <summary>Resolves the mesh owning a mesh-part reference ("…/mesh/vertices"), e.g. a scene ComponentReference.</summary>
         public M3gMesh FindMeshFor(string file, string partPath) => GetIndex(file)?.FindMeshFor(partPath);
 
-        public void Clear() => _entries.Clear();
+        /// <summary>
+        /// The same mesh in the normal copy of a model whose high-resolution copy is in use, or null. The scenes were
+        /// laid out with the normal models.
+        /// </summary>
+        public M3gMesh FindNormalMeshFor(string file, string partPath)
+        {
+            file = AssetPaths.Normalize(file);
+            if (!_normal.TryGetValue(file, out var index))
+            {
+                var data = (_files as LayeredFileSystem)?.ReadNormalCopy(file);
+                _normal[file] = index = data != null ? new M3gPathIndex(M3gFile.Parse(data)) : null;
+            }
+            return index?.FindMeshFor(partPath);
+        }
+
+        private readonly Dictionary<string, M3gPathIndex> _normal = new(StringComparer.OrdinalIgnoreCase);
+
+        public void Clear()
+        {
+            _entries.Clear();
+            _normal.Clear();
+        }
 
         private Entry GetEntry(string path)
         {

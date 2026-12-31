@@ -78,6 +78,15 @@ namespace DeadSpace.DataSource
             return _ios.ReadAllBytes(path);
         }
 
+        /// <summary>The normal copy of a file whose high-resolution one is being served; null when that isn't so.</summary>
+        public byte[] ReadNormalCopy(string path)
+        {
+            if (TryIosPath(path, out var iosPath)) return TryHdPath(iosPath, out _) && _ios.Exists(iosPath) ? _ios.ReadAllBytes(iosPath) : null;
+            if (!TryHdPath(path, out _)) return null;
+            if (_android != null && _android.Exists(path)) return _android.ReadAllBytes(path);
+            return _ios.Exists(path) ? _ios.ReadAllBytes(path) : null;
+        }
+
         public Stream OpenRead(string path) => new MemoryStream(ReadAllBytes(path), writable: false);
 
         /// <summary>

@@ -47,6 +47,8 @@ namespace DeadSpace.App
         /// <summary>Whether the textures are being made again for a change made in play.</summary>
         public static Func<bool> Applying = () => false;
 
+        private static readonly int NoReflections = Shader.PropertyToID("_DeadSpaceNoReflections");
+
         private readonly Func<GameSettings> _settings;
         private readonly Action _changed;
         private readonly List<Vector2Int> _resolutions = new();
@@ -91,7 +93,7 @@ namespace DeadSpace.App
             {
                 _pipeline = UnityEngine.Object.Instantiate(asset);
                 _pipeline.name = asset.name + " (settings)";
-                _effects.Occlusion = CopyRenderer(_pipeline);
+                _effects.Occlusion = CopyRenderer(_pipeline, _effects.OnPhone);
                 _upscalers = new Upscalers(_pipeline);
                 GraphicsSettings.defaultRenderPipeline = _pipeline;
                 QualitySettings.renderPipeline = _pipeline;
@@ -164,6 +166,14 @@ namespace DeadSpace.App
                     d => Set(() => S.Vignette = Wrap(S.Vignette + d, PostEffects.LevelNames.Length))),
                 new OptionChoice("Chromatic aberration", () => PostEffects.LevelNames[Mathf.Clamp(S.ChromaticAberration, 0, 2)],
                     d => Set(() => S.ChromaticAberration = Wrap(S.ChromaticAberration + d, PostEffects.LevelNames.Length))),
+                // The iPad art's shine, which only its HD models and textures have.
+                new OptionChoice("Reflections", () => !IpadHdAvailable() ? "iPad only" : S.Reflections ? "On" : "Off",
+                    _ => Set(() => S.Reflections = !S.Reflections))
+                {
+                    Enabled = () => IpadHdAvailable() && S.IpadHdArt,
+                },
+                new OptionChoice("Anisotropic filtering", () => S.FullAnisotropic ? "16x" : "8x",
+                    _ => Set(() => S.FullAnisotropic = !S.FullAnisotropic)),
                 // Wider than 16:9: the HUD's corner pieces at the screen's edges, or in a centred 16:9 area.
                 new OptionChoice("HUD area", () => S.HudLimited ? "16:9" : "Full width",
                     _ => Set(() => S.HudLimited = !S.HudLimited)),
@@ -241,9 +251,10 @@ namespace DeadSpace.App
 
         /// <summary>
         /// Gives the settings' pipeline its own copy of the renderer (and its features), so what the options change
-        /// at run time never touches the project's assets, and returns the copy's SSAO feature, if it has one.
+        /// at run time never touches the project's assets, and returns the copy's SSAO feature
+        /// for a phone or for anything else, if it has one, with the other switched off.
         /// </summary>
-        private static ScreenSpaceAmbientOcclusion CopyRenderer(UniversalRenderPipelineAsset pipeline)
+        private static ScreenSpaceAmbientOcclusion CopyRenderer(UniversalRenderPipelineAsset pipeline, bool phone)
         {
             var field = typeof(UniversalRenderPipelineAsset).GetField("m_RendererDataList",
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
@@ -256,8 +267,11 @@ namespace DeadSpace.App
             for (var i = 0; i < features.Count; i++)
             {
                 if (features[i] == null) continue;
+                var forPhones = features[i].name == PostEffects.PhoneOcclusion;
                 features[i] = UnityEngine.Object.Instantiate(features[i]);
-                if (features[i] is ScreenSpaceAmbientOcclusion ssao) occlusion = ssao;
+                if (features[i] is not ScreenSpaceAmbientOcclusion ssao) continue;
+                if (forPhones == phone) occlusion = ssao;
+                else ssao.SetActive(false);
             }
             data.SetDirty();
             copies[0] = data;
@@ -291,16 +305,35 @@ namespace DeadSpace.App
             return cap > 0 ? Mathf.Min(cap, screen) : screen;
         }
 
+        private static double _fastestSeen;
+
+        /// <summary>
+        /// The fastest a phone's screen goes. Android slows the screen down to a frame cap, so its rate at the moment is
+        /// no guide: with the cap taken off again the game stayed at 30.
+        /// </summary>
+        private static double FastestRefresh()
+        {
+            _fastestSeen = System.Math.Max(_fastestSeen, Screen.currentResolution.refreshRateRatio.value);
+            foreach (var r in Screen.resolutions) _fastestSeen = System.Math.Max(_fastestSeen, r.refreshRateRatio.value);
+            return _fastestSeen;
+        }
+
         /// <summary>Puts the display settings into effect (the screen only when its size or mode changed).</summary>
         public void Apply()
         {
             var s = S;
             var (vSync, target) = FramePacing(s.VSync, s.FrameCap, Screen.currentResolution.refreshRateRatio.value);
-            if (Application.isMobilePlatform) (vSync, target) = (0, PhoneFrameRate(s.FrameCap, Screen.currentResolution.refreshRateRatio.value));
+            if (Application.isMobilePlatform) (vSync, target) = (0, PhoneFrameRate(s.FrameCap, FastestRefresh()));
             QualitySettings.vSyncCount = vSync;
             Application.targetFrameRate = target;
             _upscalers.Apply(_pipeline, s.Upscaler, s.UpscalerMode, s.AntiAliasing, s.RenderScale, s.FsrSharpness);
             _effects.Apply(s);
+            // Only bloom needs brightness past white, and on a phone it costs a sixth of the frame rate.
+            if (_effects.OnPhone && _pipeline != null) _pipeline.supportsHDR = s.Bloom > 0;
+            Shader.SetGlobalFloat(NoReflections, s.Reflections ? 0f : 1f);
+            // The textures ask for 8x (TextureLibrary.AnisotropicLevel), and the quality level lets these limits decide.
+            var anisotropic = s.FullAnisotropic ? 16 : 8;
+            Texture.SetGlobalAnisotropicFilteringLimits(anisotropic, anisotropic);
             _upscalers.PostEffects = _effects.Active;
             DeadSpace.Gameplay.Camera.ThirdPersonCamera.FieldOfViewScale = Mathf.Clamp(s.FieldOfView, 30, 120) / 60f;
             // A phone draws at its screen's own size (Render scale lowers the 3D's); there is no window to size.

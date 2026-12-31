@@ -10,8 +10,9 @@ namespace DeadSpace.Gameplay.Player
     /// <summary>
     /// The locator (GameObjectPlayable::doLocatorMeshAnim + LocatorMesh): Isaac raises his wrist and a glowing
     /// line runs from it along the level's paths to the current objective, lying on the floor. It is drawn like
-    /// the laser sight (the aiming-beam strip, teal 32/160/160, added on), follows Isaac while he holds the
-    /// pose, and fades out over five seconds once he lowers it (tweak 0xe74). At most seven segments are shown,
+    /// the laser sight (the aiming-beam strip, teal 32/160/160, added on), and fades out over five seconds
+    /// (tweak 0xe74) as he lowers it again. He holds the pose no time at all (state 0x10 ends once past tweak 0xe70,
+    /// which is 0): up, and straight back down. At most seven segments are shown,
     /// as the original's sixteen-vertex strip allows.
     /// </summary>
     public sealed class PlayerLocator : MonoBehaviour
@@ -22,8 +23,6 @@ namespace DeadSpace.Gameplay.Player
         private const float FloorLift = 0.05f;
         private const int MaxPoints = 8;
         private const float ClimbLimit = 4f;
-        // How long the pose (and the line) is held unless Isaac moves first (tweak 0xe60, ms).
-        private const float HoldSeconds = 2f;
         private const float FadeSeconds = 5f;
         private static readonly Color LineColor = new Color32(32, 160, 160, 255);
         private static readonly int BaseMapST = Shader.PropertyToID("_BaseMap_ST");
@@ -40,7 +39,6 @@ namespace DeadSpace.Gameplay.Player
         private Transform _wrist;
         private LineRenderer _line;
         private Phase _phase;
-        private float _timer;
         private float _alpha;
 
         /// <summary>The locator line was called up (doLocatorMeshAnim, the locator tutorial's flag 0x400).</summary>
@@ -88,6 +86,9 @@ namespace DeadSpace.Gameplay.Player
                 case Phase.Idle:
                     if (_input.LocatorPressed && _player.CanUseLocator && BuildPath())
                     {
+                        // The last line goes at once (LocatorMesh::generate), rather than jumping to the new route as it fades.
+                        _alpha = 0f;
+                        _line.enabled = false;
                         // Holding something with kinesis, he drops it (stateTransitionTelekinesis 3).
                         _player.GetComponent<PlayerKinesis>()?.Drop();
                         _sounds?.Play2D(Sound);
@@ -103,18 +104,13 @@ namespace DeadSpace.Gameplay.Player
                     if (!_player.SequenceAtEnd) break;
                     _player.TryPlayFullBody(IsaacRig.Clips.LocatorHold, holdAtEnd: true);
                     _phase = Phase.Holding;
-                    _timer = HoldSeconds;
                     _alpha = 1f;
                     break;
                 case Phase.Holding:
-                    _timer -= Time.deltaTime;
                     BuildPath();
                     if (_player.SequenceClip != IsaacRig.Clips.LocatorHold) { _phase = Phase.Idle; break; }
-                    if (_timer <= 0f || _input.Move.sqrMagnitude > 0.04f)
-                    {
-                        _player.PlayFullBody(IsaacRig.Clips.LocatorLower);
-                        _phase = Phase.Lowering;
-                    }
+                    _player.PlayFullBody(IsaacRig.Clips.LocatorLower);
+                    _phase = Phase.Lowering;
                     break;
                 case Phase.Lowering:
                     if (_player.SequenceClip != IsaacRig.Clips.LocatorLower) _phase = Phase.Idle;

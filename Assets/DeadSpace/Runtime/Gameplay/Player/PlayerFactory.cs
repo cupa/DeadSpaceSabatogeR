@@ -189,6 +189,7 @@ namespace DeadSpace.Gameplay.Player
             playerSounds.Initialize(sounds, animator, arsenal, health, w => ReloadEndFraction(assets, w.Definition));
             controller.WeaponChanged += playerSounds.PlayWeaponSwitch;
             controller.StompStarted += playerSounds.PlayStompGrunt;
+            player.AddComponent<PlayerRumble>().Initialize(arsenal, health);
             player.AddComponent<WeaponImpacts>().Initialize(effects, arsenal.Weapons);
             controller.StompHit += point => { if (effects != null) effects.Play(ParticleEffects.BloodSpatter, point, Vector3.up); };
             controller.SawHit += point =>
